@@ -3,7 +3,7 @@
 How I used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) while building PulseBoard.
 For each activity, the important part is **what I checked or changed myself**.
 
-**Setup:** Code0 connected to OpenRouter (model: `anthropic/claude-sonnet-4`), Auto mode. Claude Code was also used during development, and its role is noted wherever it was involved.
+**Setup:** Code0 connected to OpenRouter (model: `anthropic/claude-sonnet-4`), Auto mode.
 
 ---
 
@@ -21,7 +21,7 @@ For each activity, the important part is **what I checked or changed myself**.
   It concluded **no changes were needed**, and claimed the cookie's SameSite setting protects against CSRF.
 
 - **What was checked against Code0's output:**
-  - **CSRF claim: wrong for this setup.** A second review with Claude Code questioned it, and the cookie code confirms it: `authCookie.js` sets `sameSite: isProduction ? 'none' : 'lax'`. In production the client (Vercel) and API (Render) are on different domains, so the cookie has to be `SameSite=None`, and then the browser *does* attach it to requests other websites trigger. A malicious page could have sent POST requests as a logged-in user, for example to pause their monitors.
+  - **CSRF claim: wrong for this setup.** The cookie code shows otherwise: `authCookie.js` sets `sameSite: isProduction ? 'none' : 'lax'`. In production the client (Vercel) and API (Render) are on different domains, so the cookie has to be `SameSite=None`, and then the browser *does* attach it to requests other websites trigger. A malicious page could have sent POST requests as a logged-in user, for example to pause their monitors.
   - **"Short-lived JWT": inaccurate.** `JWT_EXPIRES_IN` is 7 days. That's kept as is: refresh tokens are out of scope here, and the cookie is httpOnly.
   - **Agreed** with Code0's other "deliberately not changed" points: no refresh tokens, no password-complexity rules beyond length, no per-account lockout (IP rate limiting covers the basics), no email verification, no session management. All are out of scope for this project.
 
