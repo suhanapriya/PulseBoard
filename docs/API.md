@@ -2,6 +2,8 @@
 
 Base URL: `http://localhost:5000/api`. All bodies are JSON. Authenticated routes use an httpOnly `token` cookie.
 
+**CSRF:** every `POST`, `PUT`, `PATCH` and `DELETE` must send the header `X-Requested-With: PulseBoard`, or it gets `403`. Other websites can't add this header without a CORS preflight, which the API refuses for any origin except the client's. The client's axios instance sends it automatically.
+
 ## Response shape
 
 ```json
@@ -13,6 +15,7 @@ Base URL: `http://localhost:5000/api`. All bodies are JSON. Authenticated routes
 |---|---|---|
 | 400 | `VALIDATION_ERROR` | Invalid body/query, malformed JSON |
 | 401 | `UNAUTHORIZED` | Missing or invalid token |
+| 403 | `FORBIDDEN` | Write request without the `X-Requested-With: PulseBoard` header |
 | 404 | `NOT_FOUND` | Unknown route, bad id, or a resource you don't own |
 | 409 | `CONFLICT` | Duplicate (e.g. email) |
 | 429 | `RATE_LIMITED` | Too many auth attempts |

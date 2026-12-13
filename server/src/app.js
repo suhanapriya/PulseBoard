@@ -8,6 +8,7 @@ import { env } from './config/env.js';
 import healthRoutes from './routes/health.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import { createAuthLimiter } from './middleware/rateLimit.js';
+import { requireCsrfHeader } from './middleware/csrf.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
@@ -22,6 +23,7 @@ export function createApp({ authLimiter = createAuthLimiter() } = {}) {
   app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
   app.use(cookieParser());
+  app.use(requireCsrfHeader);
   if (env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
   app.use('/api', healthRoutes);

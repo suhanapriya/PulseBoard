@@ -1,11 +1,15 @@
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { createAuthLimiter } from '../src/middleware/rateLimit.js';
+import { CSRF_HEADER, CSRF_HEADER_VALUE } from '../src/middleware/csrf.js';
 import { User } from '../src/models/User.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/db.js';
 
 // A high limit so the rate limiter doesn't interfere with normal tests.
 const app = createApp({ authLimiter: createAuthLimiter({ limit: 1000 }) });
+
+// Acts like the real client: keeps cookies between requests and sends the CSRF header.
+const client = (target = app) => request.agent(target).set(CSRF_HEADER, CSRF_HEADER_VALUE);
 
 const alice = { name: 'Alice Doe', email: 'alice@example.com', password: 'correct-horse' };
 
@@ -20,7 +24,7 @@ function getAuthCookie(res) {
 
 describe('POST /api/auth/register', () => {
   it('creates a user, sets an httpOnly cookie and never returns the hash', async () => {
-    const res = await request(app).post('/api/auth/register').send(alice);
+    const res = await client().post('/api/auth/register').send(alice);
 
     expect(res.status).toBe(201);
     expect(res.body.data.user).toMatchObject({ name: 'Alice Doe', email: 'alice@example.com' });
@@ -33,7 +37,7 @@ describe('POST /api/auth/register', () => {
   });
 
   it('stores a bcrypt hash, not the plain password', async () => {
-    await request(app).post('/api/auth/register').send(alice);
+    await client().post('/api/auth/register').send(alice);
 
     const saved = await User.findOne({ email: alice.email }).select('+passwordHash');
     expect(saved.passwordHash).not.toBe(alice.password);
@@ -41,8 +45,8 @@ describe('POST /api/auth/register', () => {
   });
 
   it('returns 409 for a duplicate email, ignoring case', async () => {
-    await request(app).post('/api/auth/register').send(alice);
-    const res = await request(app)
+    await client().post('/api/auth/register').send(alice);
+    const res = await client()
       .post('/api/auth/register')
       .send({ ...alice, email: 'ALICE@Example.com' });
 
@@ -51,7 +55,7 @@ describe('POST /api/auth/register', () => {
   });
 
   it('returns 400 with field details for invalid input', async () => {
-    const res = await request(app)
+    const res = await client()
       .post('/api/auth/register')
       .send({ name: 'A', email: 'not-an-email', password: 'short' });
 
@@ -67,11 +71,11 @@ describe('POST /api/auth/register', () => {
 
 describe('POST /api/auth/login', () => {
   beforeEach(async () => {
-    await request(app).post('/api/auth/register').send(alice);
+    await client().post('/api/auth/register').send(alice);
   });
 
   it('logs in with the right password and sets the cookie', async () => {
-    const res = await request(app)
+    const res = await client()
       .post('/api/auth/login')
       .send({ email: alice.email, password: alice.password });
 
@@ -81,7 +85,7 @@ describe('POST /api/auth/login', () => {
   });
 
   it('returns 401 for a wrong password', async () => {
-    const res = await request(app)
+    const res = await client()
       .post('/api/auth/login')
       .send({ email: alice.email, password: 'wrong-password' });
 
@@ -90,10 +94,10 @@ describe('POST /api/auth/login', () => {
   });
 
   it('returns the same 401 message for an unknown email', async () => {
-    const wrongPassword = await request(app)
+    const wrongPassword = await client()
       .post('/api/auth/login')
       .send({ email: alice.email, password: 'wrong-password' });
-    const unknownEmail = await request(app)
+    const unknownEmail = await client()
       .post('/api/auth/login')
       .send({ email: 'nobody@example.com', password: 'whatever1' });
 
@@ -104,7 +108,7 @@ describe('POST /api/auth/login', () => {
 
 describe('GET /api/auth/me and logout', () => {
   it('returns the logged-in user, then 401 after logout', async () => {
-    const agent = request.agent(app); // keeps cookies between requests, like a browser
+    const agent = client();
     await agent.post('/api/auth/register').send(alice);
 
     const me = await agent.get('/api/auth/me');
@@ -119,18 +123,18 @@ describe('GET /api/auth/me and logout', () => {
   });
 
   it('returns 401 without a cookie', async () => {
-    const res = await request(app).get('/api/auth/me');
+    const res = await client().get('/api/auth/me');
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('UNAUTHORIZED');
   });
 
   it('returns 401 for a tampered token', async () => {
-    const res = await request(app).get('/api/auth/me').set('Cookie', 'token=not.a.real.jwt');
+    const res = await client().get('/api/auth/me').set('Cookie', 'token=not.a.real.jwt');
     expect(res.status).toBe(401);
   });
 
   it('returns 401 if the user was deleted after logging in', async () => {
-    const agent = request.agent(app);
+    const agent = client();
     await agent.post('/api/auth/register').send(alice);
     await User.deleteOne({ email: alice.email });
 
@@ -143,7 +147,7 @@ describe('rate limiting', () => {
   it('returns 429 after too many attempts', async () => {
     const strictApp = createApp({ authLimiter: createAuthLimiter({ limit: 2 }) });
     const attempt = () =>
-      request(strictApp).post('/api/auth/login').send({ email: 'x@example.com', password: 'x' });
+      client(strictApp).post('/api/auth/login').send({ email: 'x@example.com', password: 'x' });
 
     await attempt();
     await attempt();
