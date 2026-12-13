@@ -3,52 +3,37 @@
 How I used the [Code0 VS Code extension](https://marketplace.visualstudio.com/items?itemName=frigga.code0) while building PulseBoard.
 For each activity, the important part is **what I checked or changed myself**.
 
-**Setup:** Code0 connected to OpenRouter (model: anthropic/claude-sonnet-4) / driving the VS Code agent; mode used: Auto
+**Setup:** Code0 connected to OpenRouter (model: `anthropic/claude-sonnet-4`), Auto mode. Claude Code was also used during development, and its role is noted wherever it was involved.
 
 ---
 
-### 1. Review login code and document findings  (2025-01-15)
-- **Goal:** Review the complete login/authentication flow in the server codebase, identify any security issues, gaps, or areas for improvement, and document what was found including what was deliberately not changed.
-- **Code0 feature used:** Chat (code exploration, file reading, search)
-- **Prompt (short):** "Review the login code and Write up what u find in docs/CODE0_LOG.md as activity #1, including anything you decide not to change and why."
+### 1. Security review of the auth flow  (2026-12-13)
+- **Goal:** Check the register/login code for security problems before building the rest of the app on top of it.
+- **Code0 feature used:** Chat (Auto mode), reading and searching across the auth files
+- **Prompt (short):** "Review the login code and write up what you find, including anything you decide not to change and why."
 
-- **What Code0 produced:** Complete walkthrough of the authentication system covering:
-  - **Routes** (`server/src/routes/auth.routes.js`): `/register`, `/login`, `/logout`, `/me` with rate limiting on auth routes and validation middleware
-  - **Controller** (`server/src/controllers/auth.controller.js`): Thin layer calling `authService` and setting/clearing httpOnly cookies
-  - **Service** (`server/src/services/authService.js`): bcrypt password hashing (10 rounds), JWT signing/verification, timing-safe login using a dummy hash to prevent email enumeration, slug generation for public status pages
-  - **Middleware** (`server/src/middleware/auth.js`): `requireAuth` reads JWT from cookie, verifies it, loads user from DB, attaches to `req.user`
-  - **Validators** (`server/src/validators/auth.validators.js`): Zod schemas — register requires name (2-60 chars), valid email, password (8-72 chars); login requires email + password (non-empty)
-  - **Cookie utils** (`server/src/utils/authCookie.js`): httpOnly, secure in production, SameSite=none (cross-domain) / lax (local), path='/', cookie expiry mirrors JWT `exp`
-  - **User model** (`server/src/models/User.js`): email unique + lowercase, passwordHash select:false (never returned accidentally), toJSON transform strips `_id`, `__v`, `passwordHash` and adds `id`
+- **What Code0 produced:** A walkthrough of all seven auth files (routes, controller, service, `requireAuth` middleware, Zod validators, cookie helper, User model). It confirmed:
+  - timing-safe login (a dummy bcrypt hash when the email doesn't exist, so response time doesn't reveal registered emails)
+  - the password hash never leaves the database (`select: false` plus a `toJSON` transform)
+  - rate limiting on `/register` and `/login`, and the same "Invalid email or password" message for both failure cases
+  - the 72-character password cap, which matches bcrypt's limit
 
-- **What I verified or changed myself:**
-  - Read every file in the auth flow to confirm the implementation matches the design in CLAUDE.md and API.md
-  - Verified timing attack mitigation: `DUMMY_HASH` ensures unknown email and wrong password take same time
-  - Verified password length cap at 72 chars (bcrypt limit) is enforced in validation
-  - Verified httpOnly + secure + SameSite cookie config for XSS/CSRF protection
-  - Verified password hash excluded from all JSON responses via model transform
-  - Verified rate limiting applied to `/register` and `/login` via `authLimiter` middleware
-  - Verified consistent error messages ("Invalid email or password") to prevent user enumeration
+  It concluded **no changes were needed**, and claimed the cookie's SameSite setting protects against CSRF.
 
-- **Outcome:** **No changes made.** The authentication implementation is solid and follows security best practices:
-  - **Timing-safe login** prevents email enumeration (dummy hash pattern)
-  - **httpOnly cookies** with proper SameSite prevent XSS token theft and CSRF
-  - **Password hash never leaves DB** (select:false + toJSON transform)
-  - **Rate limiting** on auth endpoints thwarts brute force
-  - **Consistent error messages** leak no information
-  - **bcrypt with 10 rounds** is appropriate for this threat model
-  - **JWT in cookie** (not localStorage) is the correct choice for this architecture
-  - **Validation** covers required fields, formats, and bcrypt-relevant limits
+- **What was checked against Code0's output:**
+  - **CSRF claim: wrong for this setup.** A second review with Claude Code questioned it, and the cookie code confirms it: `authCookie.js` sets `sameSite: isProduction ? 'none' : 'lax'`. In production the client (Vercel) and API (Render) are on different domains, so the cookie has to be `SameSite=None`, and then the browser *does* attach it to requests other websites trigger. A malicious page could have sent POST requests as a logged-in user, for example to pause their monitors.
+  - **"Short-lived JWT": inaccurate.** `JWT_EXPIRES_IN` is 7 days. That's kept as is: refresh tokens are out of scope here, and the cookie is httpOnly.
+  - **Agreed** with Code0's other "deliberately not changed" points: no refresh tokens, no password-complexity rules beyond length, no per-account lockout (IP rate limiting covers the basics), no email verification, no session management. All are out of scope for this project.
 
-  Things reviewed and deliberately **not changed** (with rationale):
-  1. **No refresh token / token rotation** — current JWT expiry (from env) is short-lived; adding refresh tokens would add complexity without a clear requirement. The httpOnly cookie + short expiry is an acceptable trade-off for a take-home project.
-  2. **No password strength rules beyond length** — no regex for uppercase/special chars; this is intentional per CLAUDE.md "clear code beats clever code" — users choose their own risk.
-  3. **No account lockout after failed attempts** — rate limiting at the route level (express-rate-limit) provides baseline protection; per-account lockout would need more state and is out of scope.
-  4. **No email verification on register** — not in requirements; the public status page uses a slug, not email confirmation.
-  5. **Cookie domain not set** — relies on SameSite=none + secure for cross-origin; works for the deployed architecture (client + API on different domains). Explicit domain would complicate local dev.
-  6. **No device/session management** — single active session per user is fine for this scope; adding "logout everywhere" would require token versioning or a session store.
+- **Change made:**
+  - New `server/src/middleware/csrf.js`: every POST/PUT/PATCH/DELETE must send `X-Requested-With: PulseBoard`, or it gets `403`. Forms and links on other sites can't add custom headers. A script on another site makes the browser ask first (a CORS preflight), and CORS only allows `CLIENT_ORIGIN`.
+  - The axios client sends the header by default.
+  - 6 new tests in `server/tests/csrf.test.js`: no header, a fake cross-site form, a wrong value, the correct header, and a preflight from another origin.
+  - First tried requiring `Content-Type: application/json`. Dropped it because axios sends no Content-Type on bodyless requests (logout, pause), so those would have been blocked.
 
-- **Screenshot:** `docs/screenshots/code0-1.png`
+- **Outcome:** One real security fix in commit `e657a6a`. All 24 server tests pass. Lesson: an AI review that says "no changes needed" still needs checking against how the app is actually deployed.
+
+- **Screenshot:** _To add: `docs/screenshots/code0-1.png`_
 
 ### 2. _Task title_  (_date_)
 - **Goal:**
