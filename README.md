@@ -1,0 +1,117 @@
+# PulseBoard
+
+> Uptime and incident monitoring for your APIs and websites. Built on the MERN stack.
+
+PulseBoard checks your endpoints on a schedule and records status codes and response times. When a check fails several times in a row, it opens an **incident**. When the endpoint recovers, it closes the incident. A dashboard shows uptime, response-time charts and an incident timeline. Each user also gets a shareable public status page.
+
+**Live demo:** _TODO_ · **Video walkthrough:** _TODO_
+
+![CI](https://github.com/<your-username>/pulseboard/actions/workflows/ci.yml/badge.svg)
+
+## The problem
+
+Small teams and students deploy APIs to free hosting and often only learn a service is down when a user complains. PulseBoard answers two questions: *is it up right now?* and *when did it go down, and for how long?*
+
+## Features
+
+- [ ] Sign up and log in (JWT in an httpOnly cookie, bcrypt-hashed passwords)
+- [ ] Add, edit, pause and delete HTTP monitors (URL, method, interval, timeout, expected status)
+- [ ] Background checker every 30 s that records status code and response time
+- [ ] Incidents open automatically after N failures in a row and close on recovery
+- [ ] Dashboard: up/down badges, uptime %, response-time chart, incident timeline
+- [ ] Public status page at `/status/:slug`
+- [x] Request validation (Zod) with one consistent error format
+- [x] Docker Compose setup and GitHub Actions CI
+
+## Tech stack
+
+**Frontend:** React 18, Vite, React Router, Axios, Tailwind CSS, Recharts, React Hook Form + Zod
+**Backend:** Node.js 20, Express 4, Mongoose, Zod, JWT, bcrypt, node-cron, helmet, express-rate-limit
+**Database:** MongoDB
+**Testing:** Jest, Supertest, mongodb-memory-server, Vitest, React Testing Library
+**DevOps:** Docker, Docker Compose, GitHub Actions
+
+## Architecture
+
+```
+┌──────────────┐   HTTPS/JSON    ┌───────────────────────────────┐      ┌──────────┐
+│ React (Vite) │ ──────────────▶ │ Express API                   │ ───▶ │ MongoDB  │
+│  pages, api/ │ ◀────────────── │ routes → controllers →        │ ◀─── │ users,   │
+└──────────────┘  httpOnly JWT   │ services → models             │      │ monitors,│
+                                 │                               │      │ checks,  │
+                                 │ node-cron scheduler (30 s) ───┼─────▶│ incidents│
+                                 │   └─ fetch() each due monitor │      └──────────┘
+                                 └───────────────────────────────┘
+```
+
+- **routes** map URLs to controllers and attach `validate()` and `requireAuth` middleware
+- **controllers** stay thin: read the request, call a service, send `{ success, data }`
+- **services** hold the business logic, so they can be unit-tested without HTTP
+- **errorHandler** is the only place error responses are sent
+
+## Getting started
+
+### Prerequisites
+Node.js 20+, and MongoDB (local, Docker, or a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster).
+
+### Option A: Docker (one command)
+```bash
+docker compose up --build
+```
+App: http://localhost:8080 · API: http://localhost:5000/api/health
+
+### Option B: Run locally
+```bash
+# 1. API
+cd server
+cp .env.example .env        # then edit MONGODB_URI and JWT_SECRET
+npm install
+npm run dev                 # http://localhost:5000
+
+# 2. Client (new terminal)
+cd client
+cp .env.example .env
+npm install
+npm run dev                 # http://localhost:5173
+```
+
+## Testing
+
+```bash
+cd server && npm test       # API tests (Jest + Supertest, in-memory MongoDB)
+cd client && npm test       # component tests (Vitest + React Testing Library)
+npm run lint                # in either folder
+```
+
+_TODO: list what the tests cover (see the testing checklist in CLAUDE.md)._
+
+## Screenshots
+
+_TODO: dashboard, monitor detail, incident timeline, public status page (put images in `docs/screenshots/`)._
+
+## AI development with Code0
+
+_TODO: summary paragraph. Full details for each task are in [docs/CODE0_LOG.md](docs/CODE0_LOG.md)._
+
+| # | Task | Code0 feature | What I verified myself |
+|---|---|---|---|
+| 1 | | | |
+| 2 | | | |
+| 3 | | | |
+
+## API
+
+See [docs/API.md](docs/API.md).
+
+## Known limitations
+
+- Runs as one server process. Several instances would each run the scheduler and double-check monitors (fixing this needs a distributed lock or a job queue).
+- Checks only the HTTP status code, not response body keywords, SSL expiry or TCP ports.
+- No email or Slack alerts yet. Incidents show only in the UI.
+- On free hosting the API sleeps when idle, so checks pause while it's asleep.
+
+## Future improvements
+
+- Email/Slack/webhook alerts when an incident opens
+- Keyword and SSL-certificate checks
+- Multiple check regions
