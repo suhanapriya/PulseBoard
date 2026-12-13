@@ -6,13 +6,18 @@ import cookieParser from 'cookie-parser';
 
 import { env } from './config/env.js';
 import healthRoutes from './routes/health.routes.js';
+import { createAuthRouter } from './routes/auth.routes.js';
+import { createAuthLimiter } from './middleware/rateLimit.js';
 import { notFound } from './middleware/notFound.js';
 import { errorHandler } from './middleware/errorHandler.js';
 
 // Builds the app without calling listen(), so tests can import it directly.
-export function createApp() {
+// Options let tests swap in a stricter rate limit.
+export function createApp({ authLimiter = createAuthLimiter() } = {}) {
   const app = express();
 
+  // Behind Render/Docker proxies, trust the first proxy so rate limiting sees the real client IP.
+  app.set('trust proxy', 1);
   app.use(helmet());
   app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
   app.use(express.json({ limit: '100kb' }));
@@ -20,7 +25,7 @@ export function createApp() {
   if (env.NODE_ENV !== 'test') app.use(morgan('dev'));
 
   app.use('/api', healthRoutes);
-  // TODO: app.use('/api/auth', authRoutes);
+  app.use('/api/auth', createAuthRouter({ authLimiter }));
   // TODO: app.use('/api/monitors', monitorRoutes);
   // TODO: app.use('/api/status', statusRoutes);
 

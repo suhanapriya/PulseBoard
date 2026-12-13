@@ -6,7 +6,7 @@ PulseBoard checks your endpoints on a schedule and records status codes and resp
 
 **Live demo:** _TODO_ · **Video walkthrough:** _TODO_
 
-![CI](https://github.com/<your-username>/pulseboard/actions/workflows/ci.yml/badge.svg)
+[![CI](https://github.com/suhanapriya/PulseBoard/actions/workflows/ci.yml/badge.svg)](https://github.com/suhanapriya/PulseBoard/actions/workflows/ci.yml)
 
 ## The problem
 
@@ -14,7 +14,7 @@ Small teams and students deploy APIs to free hosting and often only learn a serv
 
 ## Features
 
-- [ ] Sign up and log in (JWT in an httpOnly cookie, bcrypt-hashed passwords)
+- [x] Sign up and log in (JWT in an httpOnly cookie, bcrypt-hashed passwords, rate-limited) *(API done, UI pending)*
 - [ ] Add, edit, pause and delete HTTP monitors (URL, method, interval, timeout, expected status)
 - [ ] Background checker every 30 s that records status code and response time
 - [ ] Incidents open automatically after N failures in a row and close on recovery

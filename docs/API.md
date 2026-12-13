@@ -23,4 +23,25 @@ Base URL: `http://localhost:5000/api`. All bodies are JSON. Authenticated routes
 ### `GET /health` ✅
 Returns `{ status: "ok", db: "connected" | "disconnected", uptimeSec }`.
 
+### `POST /auth/register` ✅
+Rate limited (20 / 15 min per IP). Sets the `token` cookie.
+
+```json
+// request
+{ "name": "Alice Doe", "email": "alice@example.com", "password": "at-least-8-chars" }
+// 201
+{ "success": true, "data": { "user": { "id": "…", "name": "Alice Doe", "email": "alice@example.com", "statusSlug": "alice-doe-3f9a", "createdAt": "…", "updatedAt": "…" } } }
+```
+Errors: `400` invalid fields (name 2–60 chars, valid email, password 8–72 chars), `409` email already registered.
+
+### `POST /auth/login` ✅
+Rate limited. Body `{ "email", "password" }`. Sets the `token` cookie and returns `{ user }`.
+Errors: `400` missing fields, `401` "Invalid email or password" (same message whether the email exists or not).
+
+### `POST /auth/logout` ✅
+Clears the cookie. Returns `{ "success": true, "data": null }`.
+
+### `GET /auth/me` 🔒 ✅
+Returns `{ user }` for the logged-in user. `401` if the cookie is missing, expired, tampered with, or the user no longer exists.
+
 _Add each endpoint here as you build it: method, path, auth, request body, example response._

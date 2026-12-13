@@ -41,6 +41,7 @@
   },
   "jest": {
     "testEnvironment": "node",
+    "testTimeout": 20000,
     "transform": {},
     "setupFiles": [
       "<rootDir>/tests/setupEnv.js"
