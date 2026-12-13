@@ -106,7 +106,9 @@ GET    /health               # liveness + DB state
 
 **Status codes:** 200/201 success, 400 validation, 401 not logged in, 403 not the owner, 404 not found or a bad ObjectId, 409 duplicate email, 429 rate limited, 500 unexpected. Only the central `errorHandler` sends error responses. Controllers throw `ApiError`.
 
-**CSRF:** `middleware/csrf.js` rejects any POST/PUT/PATCH/DELETE without `X-Requested-With: PulseBoard` (403). The client's axios instance sends it. In tests, use the `client()` helper in `tests/auth.test.js` (a supertest agent that sets the header).
+**CSRF:** `middleware/csrf.js` rejects any POST/PUT/PATCH/DELETE without `X-Requested-With: PulseBoard` (403). The client's axios instance sends it. In tests, use `makeClient(app)` or `registerAndLogin(app, user)` from `tests/helpers/client.js` (a supertest agent that keeps cookies and sets the header).
+
+**SSRF:** monitor URLs pass `isPrivateHost()` (`utils/urlSafety.js`) at validation time. The checker must also block private IPs after DNS resolution.
 
 **Ownership:** every monitor query filters by `owner: req.user.id`. Return 404, not 403, for another user's monitor so IDs aren't leaked.
 

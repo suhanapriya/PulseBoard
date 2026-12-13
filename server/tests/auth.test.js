@@ -1,15 +1,13 @@
-import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { createAuthLimiter } from '../src/middleware/rateLimit.js';
-import { CSRF_HEADER, CSRF_HEADER_VALUE } from '../src/middleware/csrf.js';
 import { User } from '../src/models/User.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/db.js';
+import { makeClient } from './helpers/client.js';
 
 // A high limit so the rate limiter doesn't interfere with normal tests.
 const app = createApp({ authLimiter: createAuthLimiter({ limit: 1000 }) });
 
-// Acts like the real client: keeps cookies between requests and sends the CSRF header.
-const client = (target = app) => request.agent(target).set(CSRF_HEADER, CSRF_HEADER_VALUE);
+const client = (target = app) => makeClient(target);
 
 const alice = { name: 'Alice Doe', email: 'alice@example.com', password: 'correct-horse' };
 

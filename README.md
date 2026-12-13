@@ -15,7 +15,7 @@ Small teams and students deploy APIs to free hosting and often only learn a serv
 ## Features
 
 - [x] Sign up and log in (JWT in an httpOnly cookie, bcrypt-hashed passwords, rate-limited) *(API done, UI pending)*
-- [ ] Add, edit, pause and delete HTTP monitors (URL, method, interval, timeout, expected status)
+- [x] Add, edit, pause and delete HTTP monitors (URL, method, interval, timeout, expected status), with SSRF protection *(API done, UI pending)*
 - [ ] Background checker every 30 s that records status code and response time
 - [ ] Incidents open automatically after N failures in a row and close on recovery
 - [ ] Dashboard: up/down badges, uptime %, response-time chart, incident timeline
@@ -107,6 +107,7 @@ See [docs/API.md](docs/API.md).
 
 - Runs as one server process. Several instances would each run the scheduler and double-check monitors (fixing this needs a distributed lock or a job queue).
 - Checks only the HTTP status code, not response body keywords, SSL expiry or TCP ports.
+- SSRF protection checks the URL's hostname when a monitor is saved. A public domain name whose DNS points to a private IP isn't caught there yet; the checker should re-check the resolved IP before each request.
 - No email or Slack alerts yet. Incidents show only in the UI.
 - On free hosting the API sleeps when idle, so checks pause while it's asleep.
 

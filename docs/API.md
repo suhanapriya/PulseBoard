@@ -47,4 +47,48 @@ Clears the cookie. Returns `{ "success": true, "data": null }`.
 ### `GET /auth/me` 🔒 ✅
 Returns `{ user }` for the logged-in user. `401` if the cookie is missing, expired, tampered with, or the user no longer exists.
 
+## Monitors 🔒
+
+All monitor routes need the auth cookie. You only ever see your own monitors: another user's monitor, or an invalid id, returns `404`.
+
+### `GET /monitors` ✅
+Returns `{ monitors: [...] }`, newest first.
+
+### `POST /monitors` ✅
+```json
+// request (only name and url are required)
+{ "name": "Example API", "url": "https://example.com/health", "method": "GET",
+  "intervalSec": 60, "timeoutMs": 5000, "expectedStatus": 200, "failureThreshold": 3 }
+// 201
+{ "success": true, "data": { "monitor": { "id": "…", "owner": "…", "name": "Example API",
+  "url": "https://example.com/health", "method": "GET", "intervalSec": 60, "timeoutMs": 5000,
+  "expectedStatus": 200, "failureThreshold": 3, "isPaused": false, "status": "pending",
+  "consecutiveFailures": 0, "lastCheckedAt": null, "nextCheckAt": "…", "createdAt": "…", "updatedAt": "…" } } }
+```
+
+| Field | Rule | Default |
+|---|---|---|
+| `name` | 1–60 chars | required |
+| `url` | `http://` or `https://`; local/private addresses rejected (SSRF protection) | required |
+| `method` | `GET` or `HEAD` | `GET` |
+| `intervalSec` | 30–3600 | 60 |
+| `timeoutMs` | 1000–30000 | 5000 |
+| `expectedStatus` | 100–599 | 200 |
+| `failureThreshold` | 1–10 failed checks in a row before an incident | 3 |
+
+Fields like `owner`, `status` and `consecutiveFailures` are ignored if sent.
+Errors: `400` invalid fields, `409 LIMIT_REACHED` at 20 monitors per user.
+
+### `GET /monitors/:id` ✅
+Returns `{ monitor }`.
+
+### `PATCH /monitors/:id` ✅
+Any subset of the fields above (at least one). Changing `url` resets `status` to `pending` and schedules a check right away. Returns `{ monitor }`.
+
+### `DELETE /monitors/:id` ✅
+Returns `{ "success": true, "data": null }`.
+
+### `POST /monitors/:id/pause` · `POST /monitors/:id/resume` ✅
+Pause stops checks. Resume schedules a check right away. Both return `{ monitor }`.
+
 _Add each endpoint here as you build it: method, path, auth, request body, example response._
