@@ -25,6 +25,11 @@ export async function remove(req, res) {
   res.json({ success: true, data: null });
 }
 
+export async function checkNow(req, res) {
+  const { check, monitor } = await monitorService.checkNow(req.user._id, req.params.id);
+  res.json({ success: true, data: { check, monitor } });
+}
+
 export async function pause(req, res) {
   const monitor = await monitorService.setPaused(req.user._id, req.params.id, true);
   res.json({ success: true, data: { monitor } });

@@ -16,8 +16,9 @@ Small teams and students deploy APIs to free hosting and often only learn a serv
 
 - [x] Sign up and log in (JWT in an httpOnly cookie, bcrypt-hashed passwords, rate-limited) *(API done, UI pending)*
 - [x] Add, edit, pause and delete HTTP monitors (URL, method, interval, timeout, expected status), with SSRF protection *(API done, UI pending)*
-- [ ] Background checker every 30 s that records status code and response time
-- [ ] Incidents open automatically after N failures in a row and close on recovery
+- [x] Background checker every 30 s that records status code and response time, following redirects safely
+- [x] Incidents open automatically after N failures in a row and close on recovery
+- [x] "Check now" button endpoint (10 s cooldown)
 - [ ] Dashboard: up/down badges, uptime %, response-time chart, incident timeline
 - [ ] Public status page at `/status/:slug`
 - [x] Request validation (Zod) with one consistent error format
@@ -105,9 +106,10 @@ See [docs/API.md](docs/API.md).
 
 ## Known limitations
 
-- Runs as one server process. Several instances would each run the scheduler and double-check monitors (fixing this needs a distributed lock or a job queue).
+- Each monitor is "claimed" atomically before it's checked, so overlapping runs or several server instances won't check it twice. But every instance still polls MongoDB every 30 s; at large scale a real job queue would be better.
 - Checks only the HTTP status code, not response body keywords, SSL expiry or TCP ports.
-- SSRF protection checks the URL's hostname when a monitor is saved. A public domain name whose DNS points to a private IP isn't caught there yet; the checker should re-check the resolved IP before each request.
+- SSRF protection resolves DNS and blocks private IPs before every request and redirect. `fetch` then resolves the name again itself, so a DNS server that answers differently within milliseconds (DNS rebinding) could still slip through. Closing that gap fully needs a custom HTTP agent that connects to the already-checked IP.
+- Checks are kept for 30 days (MongoDB TTL index), then deleted automatically.
 - No email or Slack alerts yet. Incidents show only in the UI.
 - On free hosting the API sleeps when idle, so checks pause while it's asleep.
 

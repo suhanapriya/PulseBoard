@@ -88,6 +88,17 @@ Any subset of the fields above (at least one). Changing `url` resets `status` to
 ### `DELETE /monitors/:id` ✅
 Returns `{ "success": true, "data": null }`.
 
+### `POST /monitors/:id/check` ✅
+Runs a check right away and returns `{ check, monitor }`:
+```json
+{ "check": { "id": "…", "monitor": "…", "ok": false, "statusCode": 503, "responseTimeMs": 231,
+  "error": "Expected status 200, got 503", "checkedAt": "…" },
+  "monitor": { "…": "…", "status": "down", "consecutiveFailures": 3 } }
+```
+`429` if the monitor was checked in the last 10 seconds.
+
+**How a check works:** request the URL with the monitor's method, following up to 5 redirects. Every hop is DNS-resolved and rejected if it points at a private IP. The check passes if the final status equals `expectedStatus`. After `failureThreshold` failures in a row the monitor goes `down` and one incident opens. The next success sets it back to `up` and resolves the incident.
+
 ### `POST /monitors/:id/pause` · `POST /monitors/:id/resume` ✅
 Pause stops checks. Resume schedules a check right away. Both return `{ monitor }`.
 

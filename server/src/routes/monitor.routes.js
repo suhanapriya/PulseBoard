@@ -15,6 +15,7 @@ router.post('/', validate({ body: createMonitorSchema }), asyncHandler(monitors.
 router.get('/:id', asyncHandler(monitors.getOne));
 router.patch('/:id', validate({ body: updateMonitorSchema }), asyncHandler(monitors.update));
 router.delete('/:id', asyncHandler(monitors.remove));
+router.post('/:id/check', asyncHandler(monitors.checkNow));
 router.post('/:id/pause', asyncHandler(monitors.pause));
 router.post('/:id/resume', asyncHandler(monitors.resume));
 

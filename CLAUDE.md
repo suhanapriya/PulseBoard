@@ -112,16 +112,19 @@ GET    /health               # liveness + DB state
 
 **Ownership:** every monitor query filters by `owner: req.user.id`. Return 404, not 403, for another user's monitor so IDs aren't leaked.
 
-## Checker logic (`services/checkerService.js`)
+## Checker logic
 
-1. Every 30 s, find monitors where `isPaused=false` and `nextCheckAt <= now`. Check at most 5 at a time.
-2. For each one, `fetch` with a timeout and record a `Check`. `ok = statusCode === expectedStatus`.
-3. On failure, increase `consecutiveFailures`. When it reaches `failureThreshold` and the status isn't already `down`, set it to `down` and open an Incident.
-4. On success, reset the counter. If the status was `down`, set it to `up` and resolve the open Incident with `durationMs`.
-5. Set `nextCheckAt = now + intervalSec`.
-6. A thrown error must never crash the job. Catch it, log it and record it as a failed check.
+- `services/httpProbe.js`: `probe(monitor)` makes one HTTP check and **never throws**. It follows up to 5 redirects by hand, DNS-resolves every hop and blocks private IPs (SSRF), aborts at `timeoutMs`, and turns errors into readable reasons.
+- `services/checkerService.js`:
+  1. `runDueChecks(now)`: find up to 50 monitors with `isPaused=false` and `nextCheckAt <= now`. **Claim** each one with a conditional `updateOne` that moves `nextCheckAt` forward, so overlapping runs or several servers never check one twice. Then check them 5 at a time with `Promise.allSettled`.
+  2. `runCheck(monitor)`: probe, re-read the monitor (it may have been deleted), save a `Check`, then `$set` only the checker's fields (so a pause made during the check isn't overwritten).
+  3. Failure: `consecutiveFailures + 1`. At `failureThreshold`, if not already `down`, set `down` and open an incident.
+  4. Success: reset the counter and set `up`. If it was `down`, resolve the incident with `durationMs`.
+- `services/incidentService.js`: `openIncident` (does nothing if one is already open) and `resolveIncident`.
+- `jobs/scheduler.js`: node-cron every 30 s, skips a tick if the previous run is still going. Off when `NODE_ENV=test`.
+- Deleting a monitor deletes its checks and incidents. Changing the URL of a `down` monitor resolves its incident.
 
-The scheduler doesn't start when `NODE_ENV=test`. Tests call `checkerService.runCheck(monitor)` directly and mock `fetch`.
+**Testing:** never hit the real network. Replace `network.fetch` / `network.lookup` (exported from `httpProbe.js`) with `jest.fn()` fakes, as in `tests/checker.test.js`.
 
 ## Commands
 
