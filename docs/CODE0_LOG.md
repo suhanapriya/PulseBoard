@@ -67,11 +67,32 @@ For each activity, the important part is **what I checked or changed myself**.
 
 - **Screenshot:** _To add: `docs/screenshots/code0-2.png`_
 
-### 3. _Task title_  (_date_)
-- **Goal:**
-- **Code0 feature used:**
-- **Prompt (short):**
-- **What Code0 produced:**
-- **What I verified or changed myself:**
-- **Outcome:**
-- **Screenshot:**
+### 3. Bug hunt in the checker services  (2026-12-13)
+- **Goal:** Hunt for bugs in `server/src/services/checkerService.js`, `httpProbe.js` and `incidentService.js` — race conditions, timeouts, and state that can get stuck — with a concrete triggering scenario for each bug.
+- **Code0 feature used:** Chat (Auto mode), Bug Hunter agent
+- **Prompt (short):** "Hunt for bugs in server/src/services/checkerService.js, httpProbe.js and incidentService.js. Focus on race conditions, timeouts, and state that can get stuck (e.g. an incident that never closes). For each bug, give a concrete scenario that triggers it."
+
+- **What Code0 produced:** 7 ranked bugs (4 high, 2 medium-high, 1 medium), each with a triggering scenario:
+  1. **Lost updates from concurrent checks** (`checkerService.js:15–31`, trigger `monitorService.js:64–73`): `applyResult` computes `consecutiveFailures + 1` from a snapshot and `$set`s absolute values — no `$inc` or conditional update, and the incident awaits sit between the re-read and the `$set`. Counter=1/threshold=3 with a scheduler failure and a manual failure landing together both write cf=2, so two failures count as one. A stale success can also overwrite a newer failure, or resolve an incident with `at < startedAt` (negative `durationMs`, `incidentService.js:16`).
+  2. **Duplicate open incidents, spare never closes** (`incidentService.js:5–17`, no unique index in `Incident.js:24`): `openIncident` is `exists`-then-`create`. Two concurrent failures crossing the threshold both open incidents; `resolveIncident` closes one, the other stays open forever — success only resolves when `status === 'down'`, and a later outage "adopts" it with a stale `startedAt`/cause.
+  3. **Incident write precedes the status write** (`checkerService.js:21, 26, 31, 43–44`): no transaction. Open succeeds but the `$set` doesn't (crash/deploy) → incident open while monitor shows `up`, and recovery never resolves it. Resolve succeeds but `$set` doesn't → monitor `down` with no incident, and failures can't re-open. `Check.create` before `applyResult` similarly persists a Check without `lastCheckedAt`, defeating the `checkNow` cooldown.
+  4. **Stale probe result applied after a mid-probe edit** (`checkerService.js:36, 40–44`): the probe runs on the snapshot (old url/expectedStatus/timeout); a URL PATCH during the probe (which resolves the incident and resets state) then gets the old URL's result applied on top — or, in reverse order, the edit overwrites `down` → `pending` and orphans the just-opened incident.
+  5. **Batch claimed before probing** (`checkerService.js:49–73`): all 50 due monitors get `nextCheckAt = now + intervalSec` before any probe starts. A crash/deploy/hang in between skips them for up to a full interval (max 3600s); restarts don't reclaim them. `server.js` shutdown also exits without draining the in-flight run, feeding bug 3.
+  6. **DNS pre-check ignores the probe timeout** (`httpProbe.js:31, 85–90`): the AbortController is passed only to `fetch`; `dns.promises.lookup` takes no signal (Node's `dns.lookup` has no abort option at all), so `timeoutMs` doesn't bound `probe`. If a lookup never returns, `runDueChecks` never settles and the scheduler's `running` flag is never reset — no scheduled checks ever again until restart.
+  7. **Manual check doesn't claim** (`monitorService.js:64–73`): `checkNow` never advances `nextCheckAt` and `runCheck` never checks `isPaused`, so manual + scheduler checks overlap (bug 1's trigger), a due monitor is probed twice seconds apart, and pause during claim/probe doesn't stop the in-flight check.
+
+- **What was checked against Code0's output:**
+  - Bug Hunter's report was **truncated mid-finding-#7** (the delivery cut off). Findings #1–6 arrived intact; I verified each against the code (`checkerService.js`, `httpProbe.js`, `incidentService.js`, plus `Monitor.js`, `Check.js`, `Incident.js`, `scheduler.js`, `monitorService.js`, `server.js`, `urlSafety.js`, `checker.test.js`).
+  - **Correction to Bug Hunter on #6:** Node's `dns.lookup` (getaddrinfo) exposes no abort API, so passing the signal wouldn't fix it — the fix needs a `Promise.race` timeout around the lookup (bounds the await; the underlying lookup continues in the background).
+  - **Finding #7 verified independently** (it was the truncated one): `runCheck` indeed never claims or checks `isPaused`.
+  - Agreed it's otherwise correct and tested: atomic claim (tested `checker.test.js:260–267`), probe never throws, timer always cleared, per-hop SSRF re-check, `$set` only checker fields (tested `checker.test.js:218–227`), delete-during-probe (tested), delete cascade, scheduler skip-if-running.
+  - Attempted to recover the truncated tail from the agent transcript file; the extraction returned nothing usable, so #7-onward beyond what I verified myself is not claimed as confirmed.
+
+- **Change made:** None — hunt-and-report only. Deliberately **not** changed, and why:
+  1. **No fixes applied yet.** Each fix wants its own small, reviewable step with tests (`CLAUDE.md` rules 1–2): race a timeout wrapper around DNS (#6), a partial unique index on open incidents (#2), conditional updates so stale results are dropped (#1/#4), then #3/#5.
+  2. **Missing #7+ tail not invented.** The truncation lost anything after mid-#7; I verified #7 from the code and did not speculate about further findings.
+  3. **No `AbortSignal` passed to `dns.lookup`.** It has no such option in Node; a race wrapper is the honest fix, and it belongs with the #6 fix step.
+
+- **Outcome:** 7 real bugs confirmed with triggering scenarios — the dangerous pattern is *stuck state*: orphan open incidents (bugs 2, 3, 4) and a wedged scheduler (bug 6). A fix pass is queued smallest-first: #6, #2, then #1/#4, with #3/#5 to follow. No code changed in this activity.
+
+- **Screenshot:** _To add: `docs/screenshots/code0-3.png`_
