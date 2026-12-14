@@ -125,3 +125,43 @@ For each activity, the important part is **what I checked or changed myself**.
 
 - **Screenshot:** _To add: `docs/screenshots/code0-4.png`_
 
+### 5. Frontend review of `client/src`  (2026-12-14)
+- **Goal:** Review the uncommitted frontend changes for React bugs, UX and accessibility problems, and security issues. For each issue, identify the file, line, and a concrete triggering scenario.
+- **Code0 feature used:** Chat (Auto mode), code reading and searching across the frontend, frontend test run
+- **Prompt (short):** "Review the uncommitted frontend changes in client/src (run git status). Focus on: (1) React bugs... (2) UX and accessibility... (3) security... Don't edit docs/CODE0_LOG.md."
+
+- **What Code0 produced:** A review of the modified and newly added frontend files, including `hooks/useFetch.js`, `context/AuthProvider.jsx`, the API layer, Dashboard, MonitorDetail, forms, public status page, and the shared UI components. The main findings were:
+  1. **No request cancellation or unmount guard in `useFetch`** (`client/src/hooks/useFetch.js:20–33`): the sequence token prevents an older response from overwriting newer state while mounted, but an in-flight request can still resolve after navigation/unmount and attempt state updates. There is also no deduplication between the 30-second interval and manual retries, although the sequence token protects the displayed state.
+  2. **Pause/resume can race the background refresh** (`client/src/pages/MonitorDetail.jsx:169–175`): the toggle writes the API response with `monitor.setData(updated)`, but a monitor refresh that started earlier can subsequently overwrite that optimistic/local value with the pre-toggle snapshot. The server operation is idempotent, so this is a UI-state issue rather than data corruption.
+  3. **Monitor actions can set state after navigation** (`client/src/pages/MonitorDetail.jsx:143–153, 177–186`): check/pause/delete flows update `busy` and `notice` after awaiting requests; if the user leaves during a request, those updates target an unmounted page. React 18 makes this largely harmless, but it follows the same missing-cancellation pattern as `useFetch`.
+  4. **Initial session lookup has no cancellation** (`client/src/context/AuthProvider.jsx:12–18`): the `/auth/me` effect can resolve after the component is gone and, in development `StrictMode`, can run twice. A late 401 could theoretically overwrite a newer login, although the auth loading gate makes that sequence difficult to reach through the normal UI.
+  5. **Incomplete tab semantics** (`client/src/pages/MonitorDetail.jsx:31–55`): the range selector uses `role="tablist"` and `aria-selected`, but the buttons do not have `role="tab"`, there is no tab panel, and arrow-key tab navigation is not implemented.
+  6. **Uptime values are tooltip-only** (`client/src/components/UptimeBars.jsx:14–21`): each day's value is exposed only through `title`, which is not reliably available to keyboard or screen-reader users.
+  7. **Server field errors do not move focus** (`client/src/components/AuthForm.jsx:28–36`; `client/src/components/MonitorForm.jsx:52–61`): `role="alert"` announces root errors, but errors set with `setError` after a failed request do not focus the first invalid field.
+  8. **Chart data is not fully represented textually** (`client/src/components/ResponseChart.jsx:44–45`): the chart has `role="img"` and a generic label. The surrounding stat tiles provide summary values, but individual chart points are pointer-dependent.
+
+- **What was checked against Code0's output:**
+  - Read `useFetch` and its tests: the latest-request token correctly handles the tested old-key/new-key response ordering (`client/src/hooks/useFetch.test.jsx:26–43`). The remaining issue is the absence of cancellation/deduplication, not the response-order guard.
+  - Traced `MonitorDetail`'s four `useFetch` calls and their 30-second refresh intervals. This confirmed that a pause/resume response written through `setData` can be overwritten by a refresh that began before the toggle.
+  - Checked a suspected null-user crash on Dashboard (`client/src/pages/Dashboard.jsx:89`): it is not reachable through the normal route tree because `ProtectedRoute` returns a spinner or `<Navigate>` instead of rendering the outlet when the session is loading or absent (`client/src/components/RouteGuards.jsx:6–13`). This was therefore not counted as a confirmed bug.
+  - Verified the security-sensitive paths directly: the token is not stored in JavaScript storage, requests use credentials and the CSRF header (`client/src/api/client.js:8–13`), there is no `dangerouslySetInnerHTML` in the reviewed frontend, server error/cause text is rendered as React text, and the external monitor URL is rendered with `target="_blank"` and `rel="noreferrer"` (`client/src/pages/MonitorDetail.jsx:218–225`). The server restricts stored monitor URLs to HTTP/HTTPS.
+  - Ran the client test suite: **51/51 tests passed**.
+  - **Correction to finding 5:** the range buttons *did* have `role="tab"` (`MonitorDetail.jsx`, `RangeTabs`). The real gaps were the missing tab panel and arrow-key navigation, as the finding also says.
+
+- **Change made:** the frontend was committed exactly as reviewed (`f6c8dbf`), then four findings were fixed in a separate commit. Each fix has **a test that failed on the reviewed code and passes after the fix**:
+  1. **Finding 2, pause undone by an older refresh.** Fixed in `useFetch` itself rather than in the page: `setData` now marks any request still in flight as stale (the same request counter that already drops out-of-order responses), so every page gets the fix. Test: a refresh that started before a local update and finishes after it no longer overwrites it.
+  2. **Finding 5, tab semantics.** A real tab widget needs a tab panel and arrow-key handling, which this control doesn't need, so it's now what it actually is: a `role="group"` labelled "Time range" with `aria-pressed` toggle buttons.
+  3. **Finding 6, uptime bars only in tooltips.** The bars are now a list, each with an `aria-label` such as "2026-12-03: 98.00%". Test: the status page test finds a bar by that name.
+  4. **Finding 7, focus after server errors.** `setError(..., { shouldFocus: true })` on the first field the server rejected, in both forms. Test: after the server rejects a private URL, the URL field has focus.
+
+  **Also found while checking these fixes in the browser** (not raised by Code0): after logging in, the app always went to the dashboard instead of back to the page you were trying to open. `GuestRoute` redirected to `/` the moment `login()` set the user, before the login page could navigate to `from`. Fixed by redirecting `GuestRoute` to `location.state.from`. New `RouteGuards.test.jsx`; its "goes back to the page the user wanted" test failed before the fix.
+
+  Deliberately **not** changed:
+  - **Findings 1, 3 and 4 (no cancellation on unmount; StrictMode running `/auth/me` twice).** React 18 no longer warns about state updates after unmount, the request counter already protects what's displayed, and StrictMode's double effect only happens in development. Adding `AbortController` would be a nice follow-up but isn't fixing a visible bug.
+  - **Finding 8 (chart points only visible with a mouse).** The stat tiles above the chart give the same information as text (uptime, average, p95, downtime).
+  - **Native `window.confirm` for delete.** It's keyboard- and screen-reader-accessible by default. A custom dialog would only be prettier.
+
+- **Outcome:** 8 findings checked (one partly corrected), 4 fixed with failing-first tests, 1 more bug found and fixed during browser testing, the rest documented with reasons. Client tests: 51 → 55, all passing. Lint and the production build are clean.
+
+- **Screenshot:** _To add: `docs/screenshots/code0-5.png`_
+
