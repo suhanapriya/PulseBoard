@@ -99,7 +99,41 @@ Runs a check right away and returns `{ check, monitor }`:
 
 **How a check works:** request the URL with the monitor's method, following up to 5 redirects. Every hop is DNS-resolved and rejected if it points at a private IP. The check passes if the final status equals `expectedStatus`. After `failureThreshold` failures in a row the monitor goes `down` and one incident opens. The next success sets it back to `up` and resolves the incident.
 
+### `GET /monitors/:id/stats?range=24h|7d|30d` ✅
+Computed in MongoDB with one aggregation (`$facet`, `$dateTrunc`, `$percentile`; needs MongoDB 7.0+). The default range is `24h`.
+```json
+{ "stats": { "range": "24h", "from": "…", "to": "…", "totalChecks": 1440,
+  "uptimePercent": 99.86, "avgResponseMs": 212, "p95ResponseMs": 480,
+  "incidents": { "count": 1, "totalDowntimeMs": 180000 },
+  "series": [ { "time": "…", "checks": 15, "uptimePercent": 100, "avgResponseMs": 205 } ] } }
+```
+- Uptime = successful checks ÷ all checks. Average and p95 only count checks that got a response.
+- `series` has one point per 15 min (24h), 6 h (7d) or 1 day (30d). Periods with no checks are left out.
+- Downtime only counts the part of each incident inside the range. Open incidents count up to now.
+- With no checks, values are `null`, not 0.
+
+### `GET /monitors/:id/checks?limit=50` ✅
+The latest checks, newest first. `limit` 1–500, default 50.
+
+### `GET /monitors/:id/incidents?limit=20` ✅
+The latest incidents, newest first. `limit` 1–100, default 20.
+
 ### `POST /monitors/:id/pause` · `POST /monitors/:id/resume` ✅
 Pause stops checks. Resume schedules a check right away. Both return `{ monitor }`.
 
-_Add each endpoint here as you build it: method, path, auth, request body, example response._
+## Public status page
+
+### `GET /status/:slug` ✅
+No login needed. Rate limited to 60 requests/min per IP and cacheable for 30 s. The slug is case-insensitive.
+```json
+{ "page": { "name": "Alice", "slug": "alice-3f9a" },
+  "overall": "degraded",
+  "generatedAt": "…",
+  "monitors": [ { "id": "…", "name": "API", "status": "up", "lastCheckedAt": "…",
+    "uptime24h": 99.9, "daily": [ { "date": "2026-11-15", "uptimePercent": null }, "… 30 days, oldest first …" ] } ],
+  "recentIncidents": [ { "id": "…", "monitorName": "Web", "startedAt": "…", "resolvedAt": null, "durationMs": null } ] }
+```
+- `overall`: `operational` (nothing down), `degraded` (some down), `down` (all down), `unknown` (nothing checked yet). Paused and pending monitors don't count.
+- `status` per monitor: `up`, `down`, `pending` or `paused`.
+- **Deliberately left out**, because the page is public: URLs (they may reveal internal endpoints), owner, settings, and incident causes (error text can leak infrastructure details, e.g. internal IPs).
+- `404` for an unknown slug.

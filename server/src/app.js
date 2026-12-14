@@ -8,6 +8,7 @@ import { env } from './config/env.js';
 import healthRoutes from './routes/health.routes.js';
 import { createAuthRouter } from './routes/auth.routes.js';
 import monitorRoutes from './routes/monitor.routes.js';
+import statusRoutes from './routes/status.routes.js';
 import { createAuthLimiter } from './middleware/rateLimit.js';
 import { requireCsrfHeader } from './middleware/csrf.js';
 import { notFound } from './middleware/notFound.js';
@@ -30,7 +31,7 @@ export function createApp({ authLimiter = createAuthLimiter() } = {}) {
   app.use('/api', healthRoutes);
   app.use('/api/auth', createAuthRouter({ authLimiter }));
   app.use('/api/monitors', monitorRoutes);
-  // TODO: app.use('/api/status', statusRoutes);
+  app.use('/api/status', statusRoutes);
 
   app.use(notFound);
   app.use(errorHandler);

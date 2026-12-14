@@ -60,3 +60,19 @@ export const updateMonitorSchema = z
   .object(fields)
   .partial()
   .refine((data) => Object.keys(data).length > 0, 'Provide at least one field to update');
+
+// Query strings arrive as text, so numbers are coerced.
+const limit = (max, fallback) =>
+  z.coerce
+    .number({ invalid_type_error: 'Limit must be a number' })
+    .int('Limit must be a whole number')
+    .min(1, 'Limit must be at least 1')
+    .max(max, `Limit must be at most ${max}`)
+    .default(fallback);
+
+export const statsQuerySchema = z.object({
+  range: z.enum(['24h', '7d', '30d'], { message: 'Range must be 24h, 7d or 30d' }).default('24h'),
+});
+
+export const checksQuerySchema = z.object({ limit: limit(500, 50) });
+export const incidentsQuerySchema = z.object({ limit: limit(100, 20) });

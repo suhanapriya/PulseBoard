@@ -19,8 +19,9 @@ Small teams and students deploy APIs to free hosting and often only learn a serv
 - [x] Background checker every 30 s that records status code and response time, following redirects safely
 - [x] Incidents open automatically after N failures in a row and close on recovery
 - [x] "Check now" button endpoint (10 s cooldown)
+- [x] Stats API: uptime %, average and p95 response time, chart data and downtime for 24h / 7d / 30d, computed with MongoDB aggregations
 - [ ] Dashboard: up/down badges, uptime %, response-time chart, incident timeline
-- [ ] Public status page at `/status/:slug`
+- [x] Public status page at `/status/:slug`, with a 30-day uptime history per monitor and no private details *(API done, UI pending)*
 - [x] Request validation (Zod) with one consistent error format
 - [x] Docker Compose setup and GitHub Actions CI
 
@@ -53,7 +54,7 @@ Small teams and students deploy APIs to free hosting and often only learn a serv
 ## Getting started
 
 ### Prerequisites
-Node.js 20+, and MongoDB (local, Docker, or a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster).
+Node.js 20+, and **MongoDB 7.0+** (local, Docker, or a free [MongoDB Atlas](https://www.mongodb.com/atlas) cluster). The stats use `$percentile`, which was added in MongoDB 7.0.
 
 ### Option A: Docker (one command)
 ```bash
