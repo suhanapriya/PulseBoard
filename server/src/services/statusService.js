@@ -37,7 +37,6 @@ export async function getPublicStatus(slug, now = new Date()) {
   const nameById = new Map(monitors.map((m) => [m._id.toString(), m.name]));
 
   const publicMonitors = monitors.map((m) => ({
-    id: m._id.toString(),
     name: m.name,
     status: m.isPaused ? 'paused' : m.status,
     lastCheckedAt: m.lastCheckedAt,

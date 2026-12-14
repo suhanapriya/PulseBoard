@@ -21,8 +21,8 @@ router.get(
   statusLimiter,
   asyncHandler(async (req, res) => {
     const status = await getPublicStatus(req.params.slug.toLowerCase());
-    // Let browsers and CDNs reuse the page for 30 s; checks don't run more often anyway.
-    res.set('Cache-Control', 'public, max-age=30');
+    // Let browsers cache the page for 30 s; private so no shared cache (CDN/proxy) stores it.
+    res.set('Cache-Control', 'private, max-age=30');
     res.json({ success: true, data: status });
   }),
 );

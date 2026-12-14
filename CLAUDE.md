@@ -129,7 +129,7 @@ GET    /health               # liveness + DB state
 ## Stats and the public status page
 
 - `services/statsService.js`: `getMonitorStats(monitor, range, now)` runs one `Check.aggregate` with `$facet` (summary and chart series, `$dateTrunc` buckets, `$percentile` for p95; needs MongoDB 7+). Empty data returns `null`, never 0. Downtime clips incidents to the range. `getUptimeOverview(ids, days, now)` gives per-monitor daily and 24h uptime for the status page in one aggregation.
-- `services/statusService.js`: `getPublicStatus(slug)`. **It's public: never add URLs, owner, settings or incident causes to its output.** `tests/status.test.js` checks the exact set of keys.
+- `services/statusService.js`: `getPublicStatus(slug)`. **It's public: never add URLs, monitor ids, owner, settings or incident causes to its output.** `tests/status.test.js` checks the exact set of keys.
 - Pass a fixed `now` to these functions in tests. Base it on the real clock (e.g. the current hour) so the 30-day TTL index doesn't delete seeded checks.
 
 **Testing:** never hit the real network. Replace `network.fetch` / `network.lookup` (exported from `httpProbe.js`) with `jest.fn()` fakes, as in `tests/checker.test.js`.

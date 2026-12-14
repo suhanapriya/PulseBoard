@@ -30,37 +30,40 @@ export async function getMonitorStats(monitor, range = '24h', now = new Date()) 
   const { ms, bucket } = RANGES[range];
   const from = new Date(now.getTime() - ms);
 
-  const [result] = await Check.aggregate([
-    { $match: { monitor: monitor._id, checkedAt: { $gte: from, $lte: now } } },
-    {
-      // $facet runs two pipelines over the same matched checks.
-      $facet: {
-        summary: [
-          {
-            $group: {
-              _id: null,
-              ...countChecks,
-              // $avg and $percentile skip nulls, i.e. failed checks with no response.
-              avgResponseMs: { $avg: '$responseTimeMs' },
-              p95ResponseMs: {
-                $percentile: { input: '$responseTimeMs', p: [0.95], method: 'approximate' },
+  const [result] = await Check.aggregate(
+    [
+      { $match: { monitor: monitor._id, checkedAt: { $gte: from, $lte: now } } },
+      {
+        // $facet runs two pipelines over the same matched checks.
+        $facet: {
+          summary: [
+            {
+              $group: {
+                _id: null,
+                ...countChecks,
+                // $avg and $percentile skip nulls, i.e. failed checks with no response.
+                avgResponseMs: { $avg: '$responseTimeMs' },
+                p95ResponseMs: {
+                  $percentile: { input: '$responseTimeMs', p: [0.95], method: 'approximate' },
+                },
               },
             },
-          },
-        ],
-        series: [
-          {
-            $group: {
-              _id: { $dateTrunc: { date: '$checkedAt', ...bucket } },
-              ...countChecks,
-              avgResponseMs: { $avg: '$responseTimeMs' },
+          ],
+          series: [
+            {
+              $group: {
+                _id: { $dateTrunc: { date: '$checkedAt', ...bucket } },
+                ...countChecks,
+                avgResponseMs: { $avg: '$responseTimeMs' },
+              },
             },
-          },
-          { $sort: { _id: 1 } },
-        ],
+            { $sort: { _id: 1 } },
+          ],
+        },
       },
-    },
-  ]);
+    ],
+    { allowDiskUse: true },
+  );
 
   const summary = result.summary[0];
   const downtime = await getDowntime(monitor._id, from, now);
@@ -118,28 +121,31 @@ export async function getUptimeOverview(monitorIds, days = 30, now = new Date())
   const firstDay = new Date(startOfUtcDay(now).getTime() - (days - 1) * DAY);
   const dayAgo = new Date(now.getTime() - DAY);
 
-  const [result] = await Check.aggregate([
-    { $match: { monitor: { $in: monitorIds }, checkedAt: { $gte: firstDay, $lte: now } } },
-    {
-      $facet: {
-        daily: [
-          {
-            $group: {
-              _id: {
-                monitor: '$monitor',
-                day: { $dateTrunc: { date: '$checkedAt', unit: 'day', timezone: 'UTC' } },
+  const [result] = await Check.aggregate(
+    [
+      { $match: { monitor: { $in: monitorIds }, checkedAt: { $gte: firstDay, $lte: now } } },
+      {
+        $facet: {
+          daily: [
+            {
+              $group: {
+                _id: {
+                  monitor: '$monitor',
+                  day: { $dateTrunc: { date: '$checkedAt', unit: 'day', timezone: 'UTC' } },
+                },
+                ...countChecks,
               },
-              ...countChecks,
             },
-          },
-        ],
-        last24h: [
-          { $match: { checkedAt: { $gte: dayAgo } } },
-          { $group: { _id: '$monitor', ...countChecks } },
-        ],
+          ],
+          last24h: [
+            { $match: { checkedAt: { $gte: dayAgo } } },
+            { $group: { _id: '$monitor', ...countChecks } },
+          ],
+        },
       },
-    },
-  ]);
+    ],
+    { allowDiskUse: true },
+  );
 
   const dayKeys = Array.from({ length: days }, (_, i) =>
     new Date(firstDay.getTime() + i * DAY).toISOString().slice(0, 10),

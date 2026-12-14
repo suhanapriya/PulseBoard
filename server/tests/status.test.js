@@ -69,7 +69,7 @@ describe('GET /api/status/:slug (public)', () => {
     // Nothing a visitor shouldn't see
     for (const m of data.monitors) {
       expect(Object.keys(m).sort()).toEqual(
-        ['daily', 'id', 'lastCheckedAt', 'name', 'status', 'uptime24h'].sort(),
+        ['daily', 'lastCheckedAt', 'name', 'status', 'uptime24h'].sort(),
       );
     }
     expect(JSON.stringify(res.body)).not.toContain('internal.example.com');
@@ -115,6 +115,6 @@ describe('GET /api/status/:slug (public)', () => {
 
   it('can be cached for 30 seconds', async () => {
     const res = await getStatus();
-    expect(res.headers['cache-control']).toBe('public, max-age=30');
+    expect(res.headers['cache-control']).toBe('private, max-age=30');
   });
 });

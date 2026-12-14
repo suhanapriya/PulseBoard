@@ -124,16 +124,16 @@ Pause stops checks. Resume schedules a check right away. Both return `{ monitor 
 ## Public status page
 
 ### `GET /status/:slug` ✅
-No login needed. Rate limited to 60 requests/min per IP and cacheable for 30 s. The slug is case-insensitive.
+No login needed. Rate limited to 60 requests/min per IP. `Cache-Control: private, max-age=30`: browsers may reuse it for 30 s, shared caches (CDNs, proxies) may not. The slug is case-insensitive.
 ```json
 { "page": { "name": "Alice", "slug": "alice-3f9a" },
   "overall": "degraded",
   "generatedAt": "…",
-  "monitors": [ { "id": "…", "name": "API", "status": "up", "lastCheckedAt": "…",
+  "monitors": [ { "name": "API", "status": "up", "lastCheckedAt": "…",
     "uptime24h": 99.9, "daily": [ { "date": "2026-11-15", "uptimePercent": null }, "… 30 days, oldest first …" ] } ],
   "recentIncidents": [ { "id": "…", "monitorName": "Web", "startedAt": "…", "resolvedAt": null, "durationMs": null } ] }
 ```
 - `overall`: `operational` (nothing down), `degraded` (some down), `down` (all down), `unknown` (nothing checked yet). Paused and pending monitors don't count.
 - `status` per monitor: `up`, `down`, `pending` or `paused`.
-- **Deliberately left out**, because the page is public: URLs (they may reveal internal endpoints), owner, settings, and incident causes (error text can leak infrastructure details, e.g. internal IPs).
+- **Deliberately left out**, because the page is public: URLs (they may reveal internal endpoints), monitor ids, owner, settings, and incident causes (error text can leak infrastructure details, e.g. internal IPs).
 - `404` for an unknown slug.
