@@ -102,3 +102,20 @@ For each activity, the important part is **what I checked or changed myself**.
 - **Outcome:** 7 findings checked against the code, the 3 that can leave the system stuck are fixed with regression tests, and the rest are documented with reasons. Server tests: 97 → 105, all passing, and the checker tests passed 5 runs in a row (they involve races).
 
 - **Screenshot:** _To add: `docs/screenshots/code0-3.png`_
+
+### 4. Fixes applied in stats/status feature  (2026-12-14)
+- **Goal:** Apply the highest-severity findings from reviewing `server/src/services/statsService.js`, `server/src/services/statusService.js`, `server/src/routes/status.routes.js` and its tests.
+- **Code0 feature used:** Chat (Auto mode), PR Reviewer & Security Reviewer agents, plus manual edits.
+- **Prompt (short):** "Fix the highest-severity issues in the NEW uncommitted stats/status feature..."
+
+- **What Code0 produced:**
+  - `server/src/routes/status.routes.js:25`: changed `Cache-Control` from `public, max-age=30` to `private, max-age=30` so shared caches (CDN/proxy) can't serve another user's status page.
+  - `server/src/services/statusService.js:40`: removed `id: m._id.toString()` from each entry in `publicMonitors` so visitors don't receive internal MongoDB ObjectIds.
+  - `server/src/services/statsService.js`: added `{ allowDiskUse: true }` to the `$facet` aggregation call so MongoDB spills checks to disk instead of blowing up memory under heavy check volumes.
+  - `server/tests/status.test.js`: updated test expectations — removed `'id'` from the key-set assertion and changed `cache-control` expectation from `'public, max-age=30'` to `'private, max-age=30'`.
+  - `server/tests/stats.test.js`: already passed; no changes needed.
+
+- **Outcome:** All 20 tests pass. Public page no longer served by shared caches; no internal `_id` leaks; `$facet` aggregation uses disk spill to avoid memory errors on large check volumes; downtime clipping remains unchanged; the route `/api/status/:slug` correctly scopes all aggregates to the slug's owner.
+
+- **Screenshot:** _To add: `docs/screenshots/code0-4.png`_
+
