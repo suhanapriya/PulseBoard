@@ -2,7 +2,7 @@ import { Monitor } from '../models/Monitor.js';
 import { Check } from '../models/Check.js';
 import { Incident } from '../models/Incident.js';
 import { ApiError } from '../utils/ApiError.js';
-import { runCheck } from './checkerService.js';
+import { claimMonitor, runCheck } from './checkerService.js';
 import { resolveIncident } from './incidentService.js';
 
 // "Check now" can't be spammed to make the server hammer someone's site.
@@ -70,7 +70,13 @@ export async function checkNow(ownerId, id) {
     throw new ApiError(429, 'RATE_LIMITED', `Checked just now, try again in ${waitSec}s`);
   }
 
-  const result = await runCheck(monitor);
+  // Take the same lock the scheduler uses, so a manual and a scheduled check never overlap.
+  const claimed = await claimMonitor(monitor, { owner: ownerId });
+  if (!claimed) {
+    throw new ApiError(409, 'CHECK_IN_PROGRESS', 'A check is already running for this monitor');
+  }
+
+  const result = await runCheck(claimed);
   if (!result) throw ApiError.notFound('Monitor not found'); // deleted during the check
   return result;
 }

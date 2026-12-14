@@ -95,7 +95,7 @@ Runs a check right away and returns `{ check, monitor }`:
   "error": "Expected status 200, got 503", "checkedAt": "…" },
   "monitor": { "…": "…", "status": "down", "consecutiveFailures": 3 } }
 ```
-`429` if the monitor was checked in the last 10 seconds.
+`429` if the monitor was checked in the last 10 seconds. `409 CHECK_IN_PROGRESS` if a check of this monitor is already running (from the scheduler or another "check now").
 
 **How a check works:** request the URL with the monitor's method, following up to 5 redirects. Every hop is DNS-resolved and rejected if it points at a private IP. The check passes if the final status equals `expectedStatus`. After `failureThreshold` failures in a row the monitor goes `down` and one incident opens. The next success sets it back to `up` and resolves the incident.
 

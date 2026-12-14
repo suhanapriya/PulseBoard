@@ -18,6 +18,9 @@ const monitorSchema = new mongoose.Schema(
     consecutiveFailures: { type: Number, default: 0 },
     lastCheckedAt: { type: Date, default: null },
     nextCheckAt: { type: Date, default: () => new Date() },
+    // Set while a check is running, so no two checks of one monitor overlap.
+    // It expires on its own if the server crashes mid-check.
+    checkLockedUntil: { type: Date, default: null },
   },
   {
     timestamps: true,
@@ -26,6 +29,7 @@ const monitorSchema = new mongoose.Schema(
         ret.id = ret._id.toString();
         delete ret._id;
         delete ret.__v;
+        delete ret.checkLockedUntil; // internal to the checker
         return ret;
       },
     },

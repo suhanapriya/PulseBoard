@@ -116,11 +116,13 @@ GET    /health               # liveness + DB state
 
 - `services/httpProbe.js`: `probe(monitor)` makes one HTTP check and **never throws**. It follows up to 5 redirects by hand, DNS-resolves every hop and blocks private IPs (SSRF), aborts at `timeoutMs`, and turns errors into readable reasons.
 - `services/checkerService.js`:
-  1. `runDueChecks(now)`: find up to 50 monitors with `isPaused=false` and `nextCheckAt <= now`. **Claim** each one with a conditional `updateOne` that moves `nextCheckAt` forward, so overlapping runs or several servers never check one twice. Then check them 5 at a time with `Promise.allSettled`.
-  2. `runCheck(monitor)`: probe, re-read the monitor (it may have been deleted), save a `Check`, then `$set` only the checker's fields (so a pause made during the check isn't overwritten).
-  3. Failure: `consecutiveFailures + 1`. At `failureThreshold`, if not already `down`, set `down` and open an incident.
-  4. Success: reset the counter and set `up`. If it was `down`, resolve the incident with `durationMs`.
-- `services/incidentService.js`: `openIncident` (does nothing if one is already open) and `resolveIncident`.
+  1. `claimMonitor(monitor, filter, now)`: **every check must claim first.** One atomic `findOneAndUpdate` sets `checkLockedUntil = now + timeoutMs + 30 s` and moves `nextCheckAt` forward, but only if the lock is free or expired. It returns null if someone else holds the lock. Both the scheduler and "check now" (409 `CHECK_IN_PROGRESS`) use it.
+  2. `runDueChecks(now)`: find up to 50 unlocked monitors with `isPaused=false` and `nextCheckAt <= now`, claim each one, then check them 5 at a time with `Promise.allSettled`.
+  3. `runCheck(monitor)`: probe, re-read the monitor (it may have been deleted), save a `Check`, then `$set` only the checker's fields and release the lock (so a pause made during the check isn't overwritten).
+  4. Failure: `consecutiveFailures + 1`. At `failureThreshold`, if not already `down`, set `down` and open an incident.
+  5. Success: reset the counter, set `up`, and **always** resolve any open incident (this also closes stray ones).
+- `probe()` has one deadline (`timeoutMs`) for DNS, redirects and requests together, using `Promise.race`, because `dns.lookup` can't be aborted.
+- `services/incidentService.js`: `openIncident` creates and relies on a **partial unique index** (one open incident per monitor) to reject duplicates (error 11000), so there's no check-then-create race. `resolveIncident` closes the open one.
 - `jobs/scheduler.js`: node-cron every 30 s, skips a tick if the previous run is still going. Off when `NODE_ENV=test`.
 - Deleting a monitor deletes its checks and incidents. Changing the URL of a `down` monitor resolves its incident.
 

@@ -23,4 +23,13 @@ const incidentSchema = new mongoose.Schema(
 
 incidentSchema.index({ monitor: 1, startedAt: -1 });
 
+// At most ONE open incident per monitor, enforced by MongoDB itself.
+// "Partial" means the index only covers documents where resolvedAt is null, so
+// resolved incidents don't count. Without it, two checks failing at the same moment
+// could both open an incident (Code0 Bug Hunter finding #2).
+incidentSchema.index(
+  { monitor: 1 },
+  { unique: true, partialFilterExpression: { resolvedAt: { $type: 'null' } } },
+);
+
 export const Incident = mongoose.model('Incident', incidentSchema);

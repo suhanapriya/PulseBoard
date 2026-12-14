@@ -106,7 +106,9 @@ See [docs/API.md](docs/API.md).
 
 ## Known limitations
 
-- Each monitor is "claimed" atomically before it's checked, so overlapping runs or several server instances won't check it twice. But every instance still polls MongoDB every 30 s; at large scale a real job queue would be better.
+- Each check takes a short-lived lock on its monitor (`checkLockedUntil`), so the scheduler, "check now" and several server instances never check one monitor at the same time. But every instance still polls MongoDB every 30 s; at large scale a real job queue would be better.
+- Writing a check's result, the monitor's status and its incident isn't one transaction (that needs a MongoDB replica set). If the server crashes in between, the next successful check closes any stray open incident.
+- If the server crashes after claiming a batch of due monitors but before checking them, those monitors wait one extra interval.
 - Checks only the HTTP status code, not response body keywords, SSL expiry or TCP ports.
 - SSRF protection resolves DNS and blocks private IPs before every request and redirect. `fetch` then resolves the name again itself, so a DNS server that answers differently within milliseconds (DNS rebinding) could still slip through. Closing that gap fully needs a custom HTTP agent that connects to the already-checked IP.
 - Checks are kept for 30 days (MongoDB TTL index), then deleted automatically.

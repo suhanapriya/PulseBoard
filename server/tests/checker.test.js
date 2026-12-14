@@ -7,6 +7,7 @@ import { Check } from '../src/models/Check.js';
 import { Incident } from '../src/models/Incident.js';
 import { network, probe } from '../src/services/httpProbe.js';
 import { runCheck, runDueChecks } from '../src/services/checkerService.js';
+import { openIncident } from '../src/services/incidentService.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/db.js';
 import { registerAndLogin } from './helpers/client.js';
 
@@ -333,5 +334,103 @@ describe('API: check now, delete, URL change', () => {
 
     const incident = await Incident.findOne({ monitor: monitorId });
     expect(incident.resolvedAt).toBeInstanceOf(Date);
+  });
+});
+
+// Regression tests for the bugs Code0's Bug Hunter found (docs/CODE0_LOG.md, activity 3).
+// Each test failed before its fix.
+describe('Bug Hunter findings', () => {
+  const minuteAgo = () => new Date(Date.now() - 60_000);
+  const inAMinute = () => new Date(Date.now() + 60_000);
+
+  // The unique index under test must exist before the test runs.
+  beforeAll(() => Incident.init());
+
+  it('#6: a DNS lookup that never answers still times out', async () => {
+    network.lookup.mockImplementation(() => new Promise(() => {})); // hangs forever
+    const result = await probe(plain({ timeoutMs: 50 }));
+
+    expect(result).toMatchObject({ ok: false, error: 'Timed out after 50 ms' });
+    expect(network.fetch).not.toHaveBeenCalled();
+  }, 2000);
+
+  it('#2: two simultaneous failures open only one incident', async () => {
+    const monitor = await makeMonitor();
+    const at = new Date();
+
+    await Promise.all([openIncident(monitor._id, 'down', at), openIncident(monitor._id, 'down', at)]);
+
+    expect(await Incident.countDocuments({ monitor: monitor._id, resolvedAt: null })).toBe(1);
+  });
+
+  it('#2: a successful check closes a stray open incident even if the monitor is not down', async () => {
+    const monitor = await makeMonitor({ status: 'up' });
+    await Incident.create({ monitor: monitor._id, startedAt: minuteAgo(), cause: 'stray' });
+
+    await runCheck(monitor);
+
+    const incident = await Incident.findOne({ monitor: monitor._id });
+    expect(incident.resolvedAt).toBeInstanceOf(Date);
+  });
+
+  it('#7: the scheduler skips a monitor that is being checked right now', async () => {
+    await makeMonitor({ nextCheckAt: minuteAgo(), checkLockedUntil: inAMinute() });
+
+    expect(await runDueChecks()).toBe(0);
+    expect(network.fetch).not.toHaveBeenCalled();
+  });
+
+  it('#7: an expired lock (from a crashed check) does not block the monitor forever', async () => {
+    await makeMonitor({ nextCheckAt: minuteAgo(), checkLockedUntil: minuteAgo() });
+    expect(await runDueChecks()).toBe(1);
+  });
+
+  it('#7: the lock is released when the check finishes', async () => {
+    const monitor = await makeMonitor({ nextCheckAt: minuteAgo() });
+    await runDueChecks();
+
+    expect((await Monitor.findById(monitor._id)).checkLockedUntil).toBeNull();
+  });
+
+  describe('#7 through the API', () => {
+    const app = createApp({ authLimiter: createAuthLimiter({ limit: 1000 }) });
+    let alice;
+    let monitorId;
+
+    beforeEach(async () => {
+      alice = await registerAndLogin(app, {
+        name: 'Alice',
+        email: 'alice@example.com',
+        password: 'password-a',
+      });
+      const res = await alice.agent
+        .post('/api/monitors')
+        .send({ name: 'Example', url: 'https://example.com/health' });
+      monitorId = res.body.data.monitor.id;
+    });
+
+    const checkNow = () => alice.agent.post(`/api/monitors/${monitorId}/check`);
+
+    it('two simultaneous "check now" requests run only one check', async () => {
+      network.fetch.mockImplementation(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 100)); // a slow site
+        return respond(200);
+      });
+
+      const [a, b] = await Promise.all([checkNow(), checkNow()]);
+
+      expect([a.status, b.status].sort()).toEqual([200, 409]);
+      expect(network.fetch).toHaveBeenCalledTimes(1);
+    });
+
+    it('"check now" returns 409 while the scheduler is checking the monitor', async () => {
+      await Monitor.updateOne({ _id: monitorId }, { checkLockedUntil: inAMinute() });
+
+      const res = await checkNow();
+
+      expect(res.status).toBe(409);
+      expect(res.body.error.code).toBe('CHECK_IN_PROGRESS');
+      expect(network.fetch).not.toHaveBeenCalled();
+    });
   });
 });

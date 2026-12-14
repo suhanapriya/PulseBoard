@@ -83,11 +83,24 @@ async function requestFollowingRedirects(monitor, signal) {
 // Checks one URL. Never throws: every failure becomes { ok: false, error }.
 export async function probe(monitor) {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), monitor.timeoutMs);
+  let timer;
+  // One deadline for the whole check: DNS lookups, every redirect hop and the requests.
+  // Aborting only cancels fetch(); Node's dns.lookup can't be cancelled, so the race
+  // makes sure we stop waiting for it anyway. (Code0 Bug Hunter finding #6: a hung
+  // DNS lookup used to block the scheduler forever.)
+  const deadline = new Promise((resolve, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(Object.assign(new Error('Timed out'), { name: 'TimeoutError' }));
+    }, monitor.timeoutMs);
+  });
   const started = performance.now();
 
   try {
-    const statusCode = await requestFollowingRedirects(monitor, controller.signal);
+    const statusCode = await Promise.race([
+      requestFollowingRedirects(monitor, controller.signal),
+      deadline,
+    ]);
     const responseTimeMs = Math.round(performance.now() - started);
     const ok = statusCode === monitor.expectedStatus;
     return {
