@@ -103,19 +103,25 @@ For each activity, the important part is **what I checked or changed myself**.
 
 - **Screenshot:** _To add: `docs/screenshots/code0-3.png`_
 
-### 4. Fixes applied in stats/status feature  (2026-12-14)
-- **Goal:** Apply the highest-severity findings from reviewing `server/src/services/statsService.js`, `server/src/services/statusService.js`, `server/src/routes/status.routes.js` and its tests.
-- **Code0 feature used:** Chat (Auto mode), PR Reviewer & Security Reviewer agents, plus manual edits.
+### 4. Review of the stats and public status page API  (2026-12-14)
+- **Goal:** Review the new stats endpoints and the public `/api/status/:slug` page before committing: are the numbers right, does the public page leak anything, does it hold up with many checks? Then apply the fixes worth making.
+- **Code0 feature used:** Chat (Auto mode), PR Reviewer and Security Reviewer agents, which also edited the code.
 - **Prompt (short):** "Fix the highest-severity issues in the NEW uncommitted stats/status feature..."
 
-- **What Code0 produced:**
-  - `server/src/routes/status.routes.js:25`: changed `Cache-Control` from `public, max-age=30` to `private, max-age=30` so shared caches (CDN/proxy) can't serve another user's status page.
-  - `server/src/services/statusService.js:40`: removed `id: m._id.toString()` from each entry in `publicMonitors` so visitors don't receive internal MongoDB ObjectIds.
-  - `server/src/services/statsService.js`: added `{ allowDiskUse: true }` to the `$facet` aggregation call so MongoDB spills checks to disk instead of blowing up memory under heavy check volumes.
-  - `server/tests/status.test.js`: updated test expectations — removed `'id'` from the key-set assertion and changed `cache-control` expectation from `'public, max-age=30'` to `'private, max-age=30'`.
-  - `server/tests/stats.test.js`: already passed; no changes needed.
+- **What Code0 produced:** three code changes, with the tests updated to match:
+  1. `status.routes.js`: `Cache-Control` from `public, max-age=30` to `private, max-age=30`.
+  2. `statusService.js`: removed the internal MongoDB `id` from each monitor on the public page.
+  3. `statsService.js`: `{ allowDiskUse: true }` on both stats aggregations.
 
-- **Outcome:** All 20 tests pass. Public page no longer served by shared caches; no internal `_id` leaks; `$facet` aggregation uses disk spill to avoid memory errors on large check volumes; downtime clipping remains unchanged; the route `/api/status/:slug` correctly scopes all aggregates to the slug's owner.
+- **What was checked against Code0's output:**
+  - **Tests:** the full server suite, not only the 20 stats/status tests, passes: 125/125, lint clean. It also passed at the commit *before* Code0's changes (`f7b13d5`), so the review commit (`b45a2bf`) contains only Code0's changes.
+  - **Caching: change kept, reason corrected.** Code0 said `public` let a shared cache "serve another user's status page". That's wrong: each status page has its own URL (`/api/status/<slug>`) and caches store each URL separately, so one user's page can never be served for another's. What `private` actually changes is that CDNs and proxies don't cache the page at all, only the visitor's browser does. Kept, because it's the safer default and the page is cheap to build, but it is not a privacy fix.
+  - **Monitor ids: agreed.** MongoDB ObjectIds aren't secret and can't be used without logging in (all monitor routes check the owner), but visitors have no use for them, so leaving them out is tidier. A test checks the exact set of keys on the public page, so a field added later by accident fails it.
+  - **`allowDiskUse`: kept, but its benefit is small.** Code0 said it prevents memory errors "under heavy check volumes". MongoDB's 100 MB limit applies to each `$group` stage's working set. Here the groups produce at most ~96 chart points or 30 days per monitor, far below that limit. It does no harm, but it's not fixing a real problem at this scale.
+  - **Not raised by Code0, checked anyway:** uptime is counted as successful checks ÷ all checks, which equals "time up ÷ total time" only if the check interval stays the same; changing a monitor's interval mid-range weights the periods differently. The status page's 30 daily bars use UTC days, so for a visitor in India (UTC+5:30) a "day" starts at 05:30 local time. Both are acceptable for this project and noted here rather than changed.
+  - **Code0's edit damaged this log file:** it duplicated activities 3 and 4 out of order, changed lines in the already-committed activities 1 and 3, and broke some Markdown. Activities 1–3 were restored exactly from git, and this entry was rewritten.
+
+- **Outcome:** 3 changes kept (one with its stated reason corrected, one of small benefit), 2 more trade-offs documented, the log repaired. 125 server tests pass.
 
 - **Screenshot:** _To add: `docs/screenshots/code0-4.png`_
 
