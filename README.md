@@ -14,14 +14,14 @@ Small teams and students deploy APIs to free hosting and often only learn a serv
 
 ## Features
 
-- [x] Sign up and log in (JWT in an httpOnly cookie, bcrypt-hashed passwords, rate-limited) *(API done, UI pending)*
-- [x] Add, edit, pause and delete HTTP monitors (URL, method, interval, timeout, expected status), with SSRF protection *(API done, UI pending)*
+- [x] Sign up and log in (JWT in an httpOnly cookie, bcrypt-hashed passwords, rate-limited)
+- [x] Add, edit, pause and delete HTTP monitors (URL, method, interval, timeout, expected status), with SSRF protection
 - [x] Background checker every 30 s that records status code and response time, following redirects safely
 - [x] Incidents open automatically after N failures in a row and close on recovery
 - [x] "Check now" button endpoint (10 s cooldown)
 - [x] Stats API: uptime %, average and p95 response time, chart data and downtime for 24h / 7d / 30d, computed with MongoDB aggregations
-- [ ] Dashboard: up/down badges, uptime %, response-time chart, incident timeline
-- [x] Public status page at `/status/:slug`, with a 30-day uptime history per monitor and no private details *(API done, UI pending)*
+- [x] Dashboard with up/down summary; monitor page with uptime, average and p95 response time, a 24h / 7d / 30d response-time chart, recent checks and incidents (auto-refreshes every 30 s)
+- [x] Public status page at `/status/:slug`, with a 30-day uptime history per monitor and no private details
 - [x] Request validation (Zod) with one consistent error format
 - [x] Docker Compose setup and GitHub Actions CI
 
@@ -62,7 +62,14 @@ docker compose up --build
 ```
 App: http://localhost:8080 · API: http://localhost:5000/api/health
 
-### Option B: Run locally
+### Option B: Try it without installing MongoDB
+```bash
+cd server && npm install && npm run dev:memory   # API + throwaway in-memory MongoDB
+cd client && npm install && npm run dev          # in a second terminal: http://localhost:5173
+```
+The first run downloads a MongoDB binary (~600 MB, shared with `npm test`). Data is lost when you stop the API.
+
+### Option C: Run locally
 ```bash
 # 1. API
 cd server

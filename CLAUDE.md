@@ -134,6 +134,16 @@ GET    /health               # liveness + DB state
 
 **Testing:** never hit the real network. Replace `network.fetch` / `network.lookup` (exported from `httpProbe.js`) with `jest.fn()` fakes, as in `tests/checker.test.js`.
 
+## Frontend
+
+- `api/*.js`: one function per endpoint, returning the unwrapped `data`. `api/client.js` turns server errors into `Error` objects with `status`, `code` and `details`, and fires `pulseboard:session-expired` on a 401 so `AuthProvider` logs out.
+- Auth state: `context/AuthProvider.jsx` (calls `/auth/me` on load) and `hooks/useAuth.js`. `components/RouteGuards.jsx` has `ProtectedRoute` and `GuestRoute`.
+- Data loading: `hooks/useFetch.js` (`fetcher`, `key`, optional `refreshMs`). It keeps old data while reloading and ignores out-of-order responses. Pages auto-refresh every 30 s (the status page every 60 s).
+- Forms: react-hook-form + Zod schemas that mirror the server's. Server `details` are mapped to field errors with `setError`.
+- `MonitorDetail` is lazy-loaded because Recharts is large.
+- Tests: Vitest + RTL. `src/test/render.jsx` has `renderPage()` (router + fake auth context). Mock API modules with `vi.mock`. For a rejected API call, use `mockImplementation(async () => { throw err })`, not `mockRejectedValue` combined with `mockReset()` in `beforeEach`, which Vitest reports as a failure.
+- `npm run dev:memory` (server) runs the API on an in-memory MongoDB.
+
 ## Commands
 
 ```bash
