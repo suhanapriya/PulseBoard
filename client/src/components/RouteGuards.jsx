@@ -13,10 +13,13 @@ export function ProtectedRoute() {
 }
 
 // Login and register: no point showing them to someone already logged in.
+// This also runs the moment login() succeeds (the user appears in the context),
+// so it must send them to the page they originally wanted (`from`), not always "/".
 export function GuestRoute() {
   const { user, loading } = useAuth();
+  const location = useLocation();
 
   if (loading) return <PageSpinner />;
-  if (user) return <Navigate to="/" replace />;
+  if (user) return <Navigate to={location.state?.from ?? '/'} replace />;
   return <Outlet />;
 }
