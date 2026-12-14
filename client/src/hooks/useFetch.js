@@ -43,5 +43,16 @@ export function useFetch(fetcher, key, { refreshMs } = {}) {
     return () => clearInterval(timer);
   }, [reload, refreshMs]);
 
-  return { data, error, loading, reload, setData };
+  // For a page that already has fresh data (e.g. the monitor returned by "pause").
+  // Bumping latestRequest makes any request still in flight count as stale, so a
+  // background refresh that started before the change can't overwrite it.
+  // (Code0 review, activity 5: pausing could be undone on screen by an older refresh.)
+  const replaceData = useCallback((value) => {
+    latestRequest.current++;
+    setData(value);
+    setError(null);
+    setLoading(false);
+  }, []);
+
+  return { data, error, loading, reload, setData: replaceData };
 }

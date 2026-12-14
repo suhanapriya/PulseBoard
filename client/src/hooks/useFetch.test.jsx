@@ -41,4 +41,22 @@ describe('useFetch', () => {
 
     expect(result.current.data).toBe('7d data');
   });
+
+  it('a local update wins over a refresh that was already in flight', async () => {
+    // e.g. pausing a monitor while the 30-second refresh is still loading
+    const slowRefresh = deferred();
+    let calls = 0;
+    const fetcher = () => (++calls === 1 ? Promise.resolve('initial') : slowRefresh.promise);
+
+    const { result } = renderHook(() => useFetch(fetcher, 'k'));
+    await waitFor(() => expect(result.current.data).toBe('initial'));
+
+    act(() => {
+      result.current.reload(); // background refresh starts
+    });
+    act(() => result.current.setData('paused')); // the pause response arrives first
+    await act(async () => slowRefresh.resolve('before pause')); // then the old refresh lands
+
+    expect(result.current.data).toBe('paused');
+  });
 });

@@ -63,6 +63,7 @@ describe('MonitorForm', () => {
       await screen.findByText('Local and private network addresses cannot be monitored'),
     ).toBeInTheDocument();
     expect(screen.getByLabelText('URL')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByLabelText('URL')).toHaveFocus();
   });
 
   it('shows other server errors above the button', async () => {

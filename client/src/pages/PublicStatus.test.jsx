@@ -47,7 +47,8 @@ describe('Public status page', () => {
     expect(screen.getByRole('heading', { name: 'Alice' })).toBeInTheDocument();
     expect(screen.getByText('99.95% in the last 24 h')).toBeInTheDocument();
     expect(screen.getByTitle('2026-12-01: no data')).toBeInTheDocument();
-    expect(screen.getByTitle('2026-12-03: 98.00%')).toBeInTheDocument();
+    // readable by screen readers, not only as a hover tooltip
+    expect(screen.getByRole('listitem', { name: '2026-12-03: 98.00%' })).toBeInTheDocument();
     expect(screen.getByText('No incidents reported.')).toBeInTheDocument();
   });
 

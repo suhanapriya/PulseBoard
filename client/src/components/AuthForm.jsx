@@ -30,7 +30,11 @@ export default function AuthForm({
       await onSubmit(values);
     } catch (err) {
       const fieldErrors = err.details?.filter((d) => d.field in values) ?? [];
-      fieldErrors.forEach((d) => setError(d.field, { message: d.message }));
+      // Move focus to the first field the server rejected, so keyboard and
+      // screen-reader users land on the problem (Code0 review, activity 5).
+      fieldErrors.forEach((d, i) =>
+        setError(d.field, { message: d.message }, { shouldFocus: i === 0 }),
+      );
       if (fieldErrors.length === 0) setError('root.server', { message: err.message });
     }
   };

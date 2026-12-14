@@ -28,18 +28,21 @@ function StatTile({ label, value, sub }) {
   );
 }
 
-function RangeTabs({ value, onChange }) {
+// A row of toggle buttons. It used tab roles before, but a real tab widget also
+// needs a tab panel and arrow-key navigation (Code0 review, activity 5); plain
+// buttons with aria-pressed describe what this actually is.
+function RangePicker({ value, onChange }) {
   return (
     <div
       className="inline-flex rounded-md border border-slate-200 bg-slate-50 p-0.5"
-      role="tablist"
+      role="group"
+      aria-label="Time range"
     >
       {RANGES.map((range) => (
         <button
           key={range}
           type="button"
-          role="tab"
-          aria-selected={value === range}
+          aria-pressed={value === range}
           onClick={() => onChange(range)}
           className={`rounded px-3 py-1 text-sm font-medium ${
             value === range
@@ -259,7 +262,7 @@ export default function MonitorDetail() {
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-lg font-semibold">Performance</h2>
-        <RangeTabs value={range} onChange={setRange} />
+        <RangePicker value={range} onChange={setRange} />
       </div>
 
       {stats.error && !s ? (
