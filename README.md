@@ -150,6 +150,8 @@ The race-condition fixes were written test-first: each regression test failed be
 
 ## Screenshots
 
+Taken from a local instance seeded with demo data (a generated 30-day check history), so the charts and uptime bars have something to show.
+
 | Dashboard | Monitor detail |
 |---|---|
 | ![Dashboard](docs/screenshots/dashboard.png) | ![Monitor detail](docs/screenshots/monitor-detail.png) |
