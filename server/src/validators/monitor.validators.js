@@ -10,7 +10,7 @@ const toUrl = (value) => {
 };
 
 const url = z
-  .string({ required_error: 'URL is required' })
+  .string({ error: 'URL is required' })
   .trim()
   .max(2048, 'URL is too long')
   .url('Enter a valid URL, e.g. https://example.com/health')
@@ -25,7 +25,7 @@ const url = z
 
 const int = (label, min, max) =>
   z
-    .number({ invalid_type_error: `${label} must be a number` })
+    .number({ error: `${label} must be a number` })
     .int(`${label} must be a whole number`)
     .min(min, `${label} must be at least ${min}`)
     .max(max, `${label} must be at most ${max}`);
@@ -34,12 +34,12 @@ const int = (label, min, max) =>
 // purpose: Zod strips unknown keys, so a client can't set them (mass assignment).
 const fields = {
   name: z
-    .string({ required_error: 'Name is required' })
+    .string({ error: 'Name is required' })
     .trim()
     .min(1, 'Name is required')
     .max(60, 'Name must be at most 60 characters'),
   url,
-  method: z.enum(['GET', 'HEAD'], { message: 'Method must be GET or HEAD' }),
+  method: z.enum(['GET', 'HEAD'], { error: 'Method must be GET or HEAD' }),
   intervalSec: int('Interval', 30, 3600),
   timeoutMs: int('Timeout', 1000, 30000),
   expectedStatus: int('Expected status', 100, 599),
@@ -64,14 +64,14 @@ export const updateMonitorSchema = z
 // Query strings arrive as text, so numbers are coerced.
 const limit = (max, fallback) =>
   z.coerce
-    .number({ invalid_type_error: 'Limit must be a number' })
+    .number({ error: 'Limit must be a number' })
     .int('Limit must be a whole number')
     .min(1, 'Limit must be at least 1')
     .max(max, `Limit must be at most ${max}`)
     .default(fallback);
 
 export const statsQuerySchema = z.object({
-  range: z.enum(['24h', '7d', '30d'], { message: 'Range must be 24h, 7d or 30d' }).default('24h'),
+  range: z.enum(['24h', '7d', '30d'], { error: 'Range must be 24h, 7d or 30d' }).default('24h'),
 });
 
 export const checksQuerySchema = z.object({ limit: limit(500, 50) });

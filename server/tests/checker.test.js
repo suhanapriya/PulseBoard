@@ -358,7 +358,10 @@ describe('Bug Hunter findings', () => {
     const monitor = await makeMonitor();
     const at = new Date();
 
-    await Promise.all([openIncident(monitor._id, 'down', at), openIncident(monitor._id, 'down', at)]);
+    await Promise.all([
+      openIncident(monitor._id, 'down', at),
+      openIncident(monitor._id, 'down', at),
+    ]);
 
     expect(await Incident.countDocuments({ monitor: monitor._id, resolvedAt: null })).toBe(1);
   });

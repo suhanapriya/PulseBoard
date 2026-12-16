@@ -6,10 +6,7 @@ import { GuestRoute, ProtectedRoute } from './RouteGuards.jsx';
 function renderAt(entry, user) {
   return render(
     <AuthContext.Provider value={{ user, loading: false }}>
-      <MemoryRouter
-        initialEntries={[entry]}
-        future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
-      >
+      <MemoryRouter initialEntries={[entry]}>
         <Routes>
           <Route element={<GuestRoute />}>
             <Route path="/login" element={<p>login page</p>} />

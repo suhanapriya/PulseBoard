@@ -5,7 +5,7 @@ import NotFound from './NotFound.jsx';
 describe('NotFound', () => {
   it('shows a message and a link back to the dashboard', () => {
     render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <MemoryRouter>
         <NotFound />
       </MemoryRouter>,
     );

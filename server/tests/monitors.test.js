@@ -20,7 +20,11 @@ beforeEach(async () => {
     email: 'alice@example.com',
     password: 'password-a',
   });
-  bob = await registerAndLogin(app, { name: 'Bob', email: 'bob@example.com', password: 'password-b' });
+  bob = await registerAndLogin(app, {
+    name: 'Bob',
+    email: 'bob@example.com',
+    password: 'password-b',
+  });
 });
 afterEach(clearTestDB);
 afterAll(closeTestDB);
@@ -79,6 +83,18 @@ describe('POST /api/monitors', () => {
     expect(res.status).toBe(400);
     const fields = res.body.error.details.map((d) => d.field);
     expect(fields).toEqual(expect.arrayContaining(['name', 'url', 'intervalSec', 'method']));
+  });
+
+  it('uses readable messages for missing and wrongly typed fields', async () => {
+    const res = await createAs(alice, { intervalSec: 'often', method: 'POST' });
+    const messages = Object.fromEntries(res.body.error.details.map((d) => [d.field, d.message]));
+
+    expect(messages).toMatchObject({
+      name: 'Name is required',
+      url: 'URL is required',
+      intervalSec: 'Interval must be a number',
+      method: 'Method must be GET or HEAD',
+    });
   });
 
   it.each(['ftp://example.com', 'javascript:alert(1)'])('rejects non-http URL %s', async (url) => {

@@ -10,7 +10,7 @@ const INTERVALS = [30, 60, 120, 300, 600, 1800, 3600];
 
 const number = (label, min, max) =>
   z
-    .number({ invalid_type_error: `${label} must be a number` })
+    .number({ error: `${label} must be a number` })
     .int(`${label} must be a whole number`)
     .min(min, `${label} must be at least ${min}`)
     .max(max, `${label} must be at most ${max}`);

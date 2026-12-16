@@ -53,6 +53,19 @@ describe('POST /api/auth/register', () => {
     expect(res.body.error.code).toBe('CONFLICT');
   });
 
+  it('says which fields are missing', async () => {
+    const res = await client().post('/api/auth/register').send({});
+
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual(
+      expect.arrayContaining([
+        { field: 'name', message: 'Name is required' },
+        { field: 'email', message: 'Email is required' },
+        { field: 'password', message: 'Password is required' },
+      ]),
+    );
+  });
+
   it('returns 400 with field details for invalid input', async () => {
     const res = await client()
       .post('/api/auth/register')
