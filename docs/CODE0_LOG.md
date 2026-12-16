@@ -33,7 +33,7 @@ For each activity, the important part is **what I checked or changed myself**.
 
 - **Outcome:** One real security fix in commit `e657a6a`. All 24 server tests pass. Lesson: an AI review that says "no changes needed" still needs checking against how the app is actually deployed.
 
-- **Screenshot:** _To add: `docs/screenshots/code0-1.png`_
+
 
 ### 2. Monitor API review  (2026-12-13)
 - **Goal:** The monitor CRUD API is built. Review it end to end — routes, service, security (SSRF/ownership), and tests — and record findings, including anything deliberately not changed and why.
@@ -65,7 +65,7 @@ For each activity, the important part is **what I checked or changed myself**.
 
 - **Outcome:** Monitor CRUD API verified solid: auth + ownership + validation + SSRF-at-save + cap all correct, 47 tests green, no code changes needed. The honest headline is what's missing next: the checker. Until it lands, monitors are stored but never actually checked — `status` stays `pending`. Auth (activity #1) + monitor CRUD are done; checker → checks/incidents/stats is the remaining server work.
 
-- **Screenshot:** _To add: `docs/screenshots/code0-2.png`_
+
 
 ### 3. Bug hunt in the checker services  (2026-12-13)
 - **Goal:** Hunt for bugs in `server/src/services/checkerService.js`, `httpProbe.js` and `incidentService.js` — race conditions, timeouts, and state that can get stuck — with a concrete triggering scenario for each bug.
@@ -101,7 +101,7 @@ For each activity, the important part is **what I checked or changed myself**.
 
 - **Outcome:** 7 findings checked against the code, the 3 that can leave the system stuck are fixed with regression tests, and the rest are documented with reasons. Server tests: 97 → 105, all passing, and the checker tests passed 5 runs in a row (they involve races).
 
-- **Screenshot:** _To add: `docs/screenshots/code0-3.png`_
+
 
 ### 4. Review of the stats and public status page API  (2026-12-14)
 - **Goal:** Review the new stats endpoints and the public `/api/status/:slug` page before committing: are the numbers right, does the public page leak anything, does it hold up with many checks? Then apply the fixes worth making.
@@ -123,7 +123,6 @@ For each activity, the important part is **what I checked or changed myself**.
 
 - **Outcome:** 3 changes kept (one with its stated reason corrected, one of small benefit), 2 more trade-offs documented, the log repaired. 125 server tests pass.
 
-- **Screenshot:** _To add: `docs/screenshots/code0-4.png`_
 
 ### 5. Frontend review of `client/src`  (2026-12-14)
 - **Goal:** Review the uncommitted frontend changes for React bugs, UX and accessibility problems, and security issues. For each issue, identify the file, line, and a concrete triggering scenario.
@@ -163,5 +162,5 @@ For each activity, the important part is **what I checked or changed myself**.
 
 - **Outcome:** 8 findings checked (one partly corrected), 4 fixed with failing-first tests, 1 more bug found and fixed during browser testing, the rest documented with reasons. Client tests: 51 → 55, all passing. Lint and the production build are clean.
 
-- **Screenshot:** _To add: `docs/screenshots/code0-5.png`_
+
 
