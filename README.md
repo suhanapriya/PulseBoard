@@ -60,7 +60,7 @@ Node.js 20+, and **MongoDB 7.0+** (local, Docker, or a free [MongoDB Atlas](http
 ```bash
 docker compose up --build
 ```
-App: http://localhost:8080 · API: http://localhost:5000/api/health
+App: http://localhost:8080 · API health: http://localhost:8080/api/health (nginx forwards `/api` to the server)
 
 ### Option B: Try it without installing MongoDB
 ```bash
@@ -83,6 +83,10 @@ cp .env.example .env
 npm install
 npm run dev                 # http://localhost:5173
 ```
+
+## Deployment
+
+MongoDB Atlas (database), Render (API, from [`render.yaml`](render.yaml)) and Vercel (client, from [`client/vercel.json`](client/vercel.json)). Vercel forwards `/api/*` to Render, so the browser sees a single site and the login cookie stays first-party. Step by step: **[docs/DEPLOY.md](docs/DEPLOY.md)**.
 
 ## Testing
 
@@ -121,7 +125,7 @@ See [docs/API.md](docs/API.md).
 - SSRF protection resolves DNS and blocks private IPs before every request and redirect. `fetch` then resolves the name again itself, so a DNS server that answers differently within milliseconds (DNS rebinding) could still slip through. Closing that gap fully needs a custom HTTP agent that connects to the already-checked IP.
 - Checks are kept for 30 days (MongoDB TTL index), then deleted automatically.
 - No email or Slack alerts yet. Incidents show only in the UI.
-- On free hosting the API sleeps when idle, so checks pause while it's asleep.
+- On Render's free plan the API sleeps after 15 minutes without requests, and checks pause while it's asleep. A cron job pinging `/api/health` every 10 minutes keeps it awake (see [docs/DEPLOY.md](docs/DEPLOY.md)).
 
 ## Future improvements
 

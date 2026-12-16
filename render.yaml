@@ -1,0 +1,31 @@
+# Render Blueprint for the API. In Render: New > Blueprint > pick this repository.
+# Values marked `sync: false` are asked for in the Render dashboard, never stored in git.
+services:
+  - type: web
+    name: pulseboard-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci --omit=dev
+    startCommand: node src/server.js
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: NODE_VERSION
+        value: '20'
+      - key: NODE_ENV
+        value: production
+      # MongoDB Atlas connection string, e.g. mongodb+srv://user:pass@cluster.mongodb.net/pulseboard
+      - key: MONGODB_URI
+        sync: false
+      # Render generates a long random secret
+      - key: JWT_SECRET
+        generateValue: true
+      # The Vercel URL of the client, e.g. https://pulseboard.vercel.app
+      - key: CLIENT_ORIGIN
+        sync: false
+      # Browser -> Vercel (/api rewrite) -> Render's proxy -> app
+      - key: TRUST_PROXY
+        value: '2'
+      - key: COOKIE_SAME_SITE
+        value: lax

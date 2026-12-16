@@ -3,14 +3,13 @@ import { env } from '../config/env.js';
 
 export const AUTH_COOKIE = 'token';
 
-const isProduction = env.NODE_ENV === 'production';
-
 const baseOptions = {
   httpOnly: true, // JavaScript in the browser can't read it, so an XSS bug can't steal it
-  secure: isProduction, // HTTPS only in production
-  // The deployed client and API live on different domains, which needs 'none' (plus secure).
-  // Locally both are on localhost, where 'lax' works over plain HTTP.
-  sameSite: isProduction ? 'none' : 'lax',
+  secure: env.COOKIE_SECURE, // HTTPS only (on by default in production)
+  // 'lax' by default: the deployed client reaches the API through Vercel's /api
+  // proxy, so the browser sees one site and the cookie is first-party.
+  // See COOKIE_SAME_SITE in config/env.js.
+  sameSite: env.COOKIE_SAME_SITE,
   path: '/',
 };
 

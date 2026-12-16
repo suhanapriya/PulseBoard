@@ -6,7 +6,7 @@ export const SESSION_EXPIRED_EVENT = 'pulseboard:session-expired';
 // withCredentials sends the httpOnly auth cookie on every request.
 // The X-Requested-With header is the server's CSRF check (see server/src/middleware/csrf.js).
 export const api = axios.create({
-  baseURL: import.meta.env.VITE_API_URL || 'http://localhost:5000/api',
+  baseURL: import.meta.env.VITE_API_URL || '/api',
   withCredentials: true,
   timeout: 10000,
   headers: { 'X-Requested-With': 'PulseBoard' },

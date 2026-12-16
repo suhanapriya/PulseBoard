@@ -19,8 +19,9 @@ import { errorHandler } from './middleware/errorHandler.js';
 export function createApp({ authLimiter = createAuthLimiter() } = {}) {
   const app = express();
 
-  // Behind Render/Docker proxies, trust the first proxy so rate limiting sees the real client IP.
-  app.set('trust proxy', 1);
+  // Behind proxies (Render, Vercel, nginx), read the real client IP from
+  // X-Forwarded-For so rate limiting works per visitor. See TRUST_PROXY in config/env.js.
+  app.set('trust proxy', env.TRUST_PROXY);
   app.use(helmet());
   app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }));
   app.use(express.json({ limit: '100kb' }));

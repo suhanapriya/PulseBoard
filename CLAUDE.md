@@ -172,8 +172,12 @@ JWT_SECRET=replace-with-a-long-random-string   # min 16 chars
 JWT_EXPIRES_IN=7d
 CLIENT_ORIGIN=http://localhost:5173
 NODE_ENV=development
+TRUST_PROXY=1            # proxies in front of the API: 2 on Vercel -> Render
+COOKIE_SAME_SITE=lax     # keep lax; the client reaches the API on the same site
+# COOKIE_SECURE=true     # defaults to true in production
 ```
-The client uses `VITE_API_URL`. `config/env.js` validates these at startup and exits with a clear message when one is missing.
+**Deployment** (`docs/DEPLOY.md`): Atlas, Render (`render.yaml`) and Vercel (`client/vercel.json`). The client always calls `/api` on its own site. Vite's dev proxy (`client/vite.config.js`), nginx in Docker and Vercel's rewrite in production forward it to the API. Keep it that way: calling the API's own domain from the browser makes the auth cookie third-party, which Safari blocks.
+The client calls `/api` (`VITE_API_URL`, default `/api`). `config/env.js` validates these at startup and exits with a clear message when one is missing.
 
 ## Coding conventions
 

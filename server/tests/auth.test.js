@@ -32,6 +32,7 @@ describe('POST /api/auth/register', () => {
 
     const cookie = getAuthCookie(res);
     expect(cookie).toMatch(/HttpOnly/i);
+    expect(cookie).toMatch(/SameSite=Lax/i); // first-party cookie, see COOKIE_SAME_SITE
   });
 
   it('stores a bcrypt hash, not the plain password', async () => {
